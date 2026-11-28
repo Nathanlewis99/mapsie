@@ -105,6 +105,8 @@ export default function Editor() {
   const [wall, setWall] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailNudge, setEmailNudge] = useState(false);
+  // The "Where did you go?" card on an empty map, until they pick one of its options.
+  const [startHidden, setStartHidden] = useState(false);
   const [fontMenu, setFontMenu] = useState(false);
   const [fxMenu, setFxMenu] = useState(false);
   useEffect(() => {
@@ -219,6 +221,7 @@ export default function Editor() {
   /** From the start card on an empty map: open the Trip panel and focus the right box, or load an example. */
   const startWith = (how: "describe" | "search" | "example") => {
     track("start_card", { how });
+    setStartHidden(true); // they've chosen: get the card out of the way of the box they're about to use
     setTab("trip");
     if (how === "example") {
       const pick = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)];
@@ -1259,7 +1262,7 @@ export default function Editor() {
             </div>
           )}
 
-          {design.stops.length === 0 && (
+          {design.stops.length === 0 && !startHidden && (
             <div className="absolute inset-x-3 top-1/2 -translate-y-1/2 z-10 mx-auto max-w-sm rounded-3xl bg-white/95 backdrop-blur p-5 shadow-2xl text-center">
               <div className="font-display text-xl sm:text-2xl font-extrabold">Where did you go?</div>
               <p className="mt-1 text-sm text-ink/60">Add your stops and we&apos;ll draw your route. It takes about a minute.</p>

@@ -245,3 +245,9 @@ body {
 /* Watercolour: soft dots that look painted on. */
 #poster[data-look="watercolour"] .mapsie-stop-dot { border-color: transparent !important; opacity: 0.85; filter: blur(calc(var(--u) * 0.04)); }
 #poster[data-look="watercolour"] .mapsie-mode { border-width: calc(var(--u) * 0.15) !important; opacity: 0.9; }
+
+/* iPhones zoom the whole page into any text box under 16px when it's focused (and don't zoom back),
+   which pushes the editor off the side of the screen. 16px on phones avoids it. */
+@media (max-width: 640px) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea, select { font-size: 16px !important; }
+}

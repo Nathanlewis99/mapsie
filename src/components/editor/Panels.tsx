@@ -24,6 +24,8 @@ import {
   type OriginalStyle,
 } from "@/lib/originals";
 import { FONTS } from "@/lib/fonts";
+import type { Design } from "@/lib/types";
+import { merc, viewBox } from "@/lib/inset";
 import { getRegion, REGIONS } from "@/lib/products";
 import PrintOptionsPicker from "@/components/PrintOptionsPicker";
 import { Compass } from "@/components/Poster";
@@ -941,10 +943,19 @@ function Swatch({ name }: { name: string }) {
 }
 
 /** Landmarks go where they really are; anything else where the user is looking. */
-function landmarkPoint(id: string, fallback: () => { lng: number; lat: number }) {
+/** A landmark goes where it really is, if that's on the map; otherwise (Amsterdam on a Route 66 map) in view. */
+function landmarkPoint(id: string, fallback: () => { lng: number; lat: number }, view?: Design["view"]) {
   const o = ORIGINALS.find((x) => x.id === id);
-  return o?.lat !== undefined && o.lng !== undefined ? { lng: o.lng, lat: o.lat } : fallback();
+  if (o?.lat === undefined || o.lng === undefined) return fallback();
+  if (view) {
+    const b = viewBox(view.center as [number, number], view.zoom, view.refWidth * 0.85, view.refWidth * 1.1);
+    const [x, y] = merc([o.lng, o.lat]);
+    if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) return fallback();
+  }
+  return { lng: o.lng, lat: o.lat };
 }
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 function OriginalsPanel({ q }: { q: string }) {
   const { design, addSticker, setOriginals } = useEditor();
@@ -965,7 +976,7 @@ function OriginalsPanel({ q }: { q: string }) {
   const place = (id: string) =>
     target
       ? updateStop(target.id, { marker: { kind: "original", name: id, origStyle: style, palette } })
-      : addSticker({ kind: "original", name: id, origStyle: style, palette, src: "", ...landmarkPoint(id, at), size: 15, rotation: 0 });
+      : addSticker({ kind: "original", name: id, origStyle: style, palette, src: "", ...landmarkPoint(id, at, design.view), size: 15, rotation: 0 });
   // Animals are listed by region (the catalogue is sorted by label, so sort by region first).
   const regionOf = (o?: OriginalDef) => (o?.keywords ?? "").replace(/ wildlife animal$/, "");
   const prevAnimal = { current: null as OriginalDef | null };
@@ -1000,11 +1011,13 @@ function OriginalsPanel({ q }: { q: string }) {
     <div className="space-y-5">
       <StickerFilters prefix={PANEL_FILTERS} colors={design.theme.colors} />
       {!q && (<>
-      <div className="rounded-2xl bg-sand/60 p-3 text-sm text-ink/70">
-        Our own artwork, drawn for Mapsie. {ORIGINALS.length} designs across {new Set(ORIGINALS.map((o) => o.activity)).size} activities. Tap to add, or drag onto the map.
-      </div>
-
-      <div>
+      <Section
+        id="stickers-style"
+        icon="🖌️"
+        title="Sticker style & colours"
+        summary={`${{ papercut: "Papercut", line: "Line", painted: "Painted", engraved: "Engraved", handcoloured: "Hand-coloured" }[style]} · ${palette === "auto" ? `matching the ${presetName} map` : (PALETTE_NAMES[style] as Record<string, string>)[palette] ?? palette}`}
+      >
+      <div className="pt-1">
         <Label>Style</Label>
         <div className={`grid gap-2 ${PAINTED.size ? "grid-cols-3" : "grid-cols-2"}`}>
           {((PAINTED.size ? ["papercut", "line", "painted", "engraved", "handcoloured"] : ["papercut", "line", "engraved", "handcoloured"]) as OriginalStyle[]).map((st) => (
@@ -1042,35 +1055,46 @@ function OriginalsPanel({ q }: { q: string }) {
         </div>
         {placed > 0 && <p className="text-xs text-ink/50 mt-2">Applies to the {placed} Mapsie Original{placed > 1 ? "s" : ""} on your map too.</p>}
       </div>
+      </Section>
 
       <ExtrasRow />
 
       </>)}
 
+      {!q && (
+        // Jump straight to a kind of sticker (1,400 of them is a long scroll on a phone).
+        <div className="sticky top-14 z-10 -mx-1 flex gap-1.5 overflow-x-auto px-1 py-1 bg-cream [scrollbar-width:none]">
+          {[...(near.length ? [["trip", "📍 Your trip"]] : []), ...placeSections.map((x) => [slug(x.cat), x.cat]), ...categories.filter((c) => !PLACE_CATEGORIES.includes(c)).map((c) => [slug(c), c])].map(([id, label]) => (
+            <button key={id} onClick={() => document.getElementById(`stk-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} className="shrink-0 rounded-full border border-ink/10 bg-white px-3 py-1 text-xs font-extrabold text-ink/70 whitespace-nowrap">
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {results.length === 0 && <div className="text-sm text-ink/50">No Mapsie Originals match “{q}” yet. Try the Emoji stickers, or a simpler word like “boat” or “mountain”.</div>}
       {near.length > 0 && (
-        <div>
+        <div id="stk-trip" className="scroll-mt-32">
           <Label>📍 On your trip</Label>
-          <div className="grid grid-cols-3 gap-2">{near.map(origTile)}</div>
+          <div className="grid grid-cols-4 sm:grid-cols-3 gap-1.5">{near.map(origTile)}</div>
         </div>
       )}
       {q ? (
-        <div className="grid grid-cols-3 gap-2">{results.map(origTile)}</div>
+        <div className="grid grid-cols-4 sm:grid-cols-3 gap-1.5">{results.map(origTile)}</div>
       ) : (
         <>
       {placeSections.map(({ cat, groups }) => (
-        <div key={cat}>
+        <div key={cat} id={`stk-${slug(cat)}`} className="scroll-mt-32">
           <Label>{cat}</Label>
           {groups.map(([name, list]) => (
             <div key={name}>
               <div className="text-xs font-extrabold text-coral mt-3 mb-1">{name}</div>
-              <div className="grid grid-cols-3 gap-2">{list.map(origTile)}</div>
+              <div className="grid grid-cols-4 sm:grid-cols-3 gap-1.5">{list.map(origTile)}</div>
             </div>
           ))}
         </div>
       ))}
       {categories.filter((c) => !PLACE_CATEGORIES.includes(c)).map((cat) => (
-        <div key={cat}>
+        <div key={cat} id={`stk-${slug(cat)}`} className="scroll-mt-32">
           <Label>{cat}</Label>
           <div className="space-y-3">
             {[...byActivity.entries()]
@@ -1082,7 +1106,7 @@ function OriginalsPanel({ q }: { q: string }) {
                     <div className="text-xs font-extrabold text-coral mt-4 mb-1">{regionOf((prevAnimal.current = list[0]))}</div>
                   )}
                   <div className="text-sm font-extrabold mb-1">{list[0].label}</div>
-                  <div className="grid grid-cols-3 gap-2">{list.map(origTile)}</div>
+                  <div className="grid grid-cols-4 sm:grid-cols-3 gap-1.5">{list.map(origTile)}</div>
                 </div>
               ))}
           </div>
@@ -1109,8 +1133,7 @@ export function StickersPanel() {
   const { design, selectLabel, updateStop } = useEditor();
   const stickerMarkers = design.markers.style === "sticker";
   return (
-    <div className="space-y-5">
-      <StopsCheck crowdingOnly />
+    <div className="space-y-4">
       {target ? (
         <div className="rounded-2xl bg-coral text-white p-3 text-sm font-bold flex items-center gap-2">
           <span className="flex-1">📍 Tap a sticker to use it as the marker for “{target.name}”</span>

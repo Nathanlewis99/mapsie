@@ -105,6 +105,9 @@ export default function Editor() {
   const [wall, setWall] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailNudge, setEmailNudge] = useState(false);
+  // Phones: after adding a sticker, lower the panel so they can see it and drag it into place.
+  const stickerCount = useRef<number | null>(null);
+  const [placing, setPlacing] = useState(false);
   // The "Where did you go?" card on an empty map, until they pick one of its options.
   const [startHidden, setStartHidden] = useState(false);
   const [fontMenu, setFontMenu] = useState(false);
@@ -457,6 +460,31 @@ export default function Editor() {
     if (!locked) setZoom({ k: 1, x: 0, y: 0 });
   }, [locked]);
 
+  useEffect(() => {
+    const n = design.stickers.length;
+    const was = stickerCount.current;
+    stickerCount.current = n;
+    if (was === null || n <= was || tab !== "stickers") return;
+    if (!window.matchMedia("(max-width: 1023px)").matches) return;
+    setSheet("peek");
+    setPlacing(true);
+    setToast("Sticker added! Drag it into place, and use the bar at the top to resize or restyle it.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [design.stickers.length]);
+  useEffect(() => {
+    if (tab !== "stickers") setPlacing(false);
+    // Once: on a phone held upright, suggest turning it for a bigger map with the menu alongside.
+    if (tab === "trip" || !window.matchMedia("(max-width: 640px) and (orientation: portrait)").matches) return;
+    try {
+      if (localStorage.getItem("mapsie-rotate-hint")) return;
+      localStorage.setItem("mapsie-rotate-hint", "1");
+    } catch {
+      return;
+    }
+    setToast("Tip: turn your phone sideways for a bigger map with the menu alongside it.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
   // Funnel analytics (anonymous): opened the editor, added a stop, made it their own.
   const firstLook = useRef<string | null>(null);
   const stopCount = useRef<number | null>(null);
@@ -777,7 +805,7 @@ export default function Editor() {
 
   return (
     <div className="h-dvh flex flex-col">
-      <header className="flex items-center justify-between gap-3 px-3 sm:px-6 h-14 sm:h-16 border-b border-ink/10 bg-cream">
+      <header className="flex items-center justify-between gap-3 px-3 sm:px-6 h-14 sm:h-16 land:h-12 border-b border-ink/10 bg-cream">
         <Link href="/" className="font-display text-xl sm:text-2xl font-extrabold tracking-tight shrink-0">
           <Logo />
         </Link>
@@ -878,7 +906,7 @@ export default function Editor() {
             </Link>
           ) : (
             me && (
-              <Link href="/signin?next=/create" className="hidden sm:block ml-1 sm:ml-2 text-sm font-semibold text-ink/60 hover:text-ink px-2 whitespace-nowrap">
+              <Link href="/signin?next=/create" className="hidden sm:block land:hidden ml-1 sm:ml-2 text-sm font-semibold text-ink/60 hover:text-ink px-2 whitespace-nowrap">
                 Sign in
               </Link>
             )
@@ -896,9 +924,9 @@ export default function Editor() {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row land:flex-row">
         {/* poster stage */}
-        <div ref={stage} className={`relative ${STAGE_H[sheet]} lg:h-auto lg:flex-1 shrink-0 grid place-items-center bg-[radial-gradient(circle_at_30%_20%,#fff_0%,#f1e8da_70%)] overflow-hidden`}>
+        <div ref={stage} className={`relative ${STAGE_H[sheet]} lg:h-auto lg:flex-1 land:h-auto land:flex-1 shrink-0 grid place-items-center bg-[radial-gradient(circle_at_30%_20%,#fff_0%,#f1e8da_70%)] overflow-hidden`}>
           {box.w > 0 && (
             <div
               className={`${pickMode ? "[&_canvas]:!cursor-crosshair" : ""} ${locked ? "touch-none [&_canvas]:!cursor-default" : ""}`}
@@ -963,6 +991,14 @@ export default function Editor() {
               className="absolute left-3 top-3 z-20 w-10 h-10 grid place-items-center rounded-full bg-white/95 text-ink shadow-lg hover:bg-cream"
             >
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+            </button>
+          )}
+          {placing && sheet === "peek" && (
+            <button
+              onClick={() => (setPlacing(false), setSheet("half"))}
+              className="lg:hidden land:hidden absolute left-1/2 -translate-x-1/2 bottom-3 z-20 rounded-full bg-coral px-5 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-coral/30"
+            >
+              ＋ Add another sticker
             </button>
           )}
           <div className="absolute right-3 bottom-3 z-20 flex flex-col items-end gap-2">
@@ -1304,15 +1340,15 @@ export default function Editor() {
             </div>
           )}
           {toast && (
-            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-ink text-white px-5 py-2.5 shadow-lg text-sm font-bold whitespace-nowrap">{toast}</div>
+            <div className={`absolute ${placing && sheet === "peek" ? "bottom-20" : "bottom-5"} left-1/2 -translate-x-1/2 w-max max-w-[calc(100%-2rem)] rounded-2xl bg-ink text-white px-5 py-2.5 shadow-lg text-sm font-bold text-center z-30`}>{toast}</div>
           )}
         </div>
 
         {/* sidebar */}
-        <aside className="flex-1 lg:flex-none lg:w-[400px] min-h-0 border-t lg:border-t-0 lg:border-l border-ink/5 bg-cream flex flex-col">
+        <aside className="flex-1 lg:flex-none lg:w-[400px] land:flex-none land:w-[46%] min-h-0 border-t lg:border-t-0 lg:border-l land:border-t-0 land:border-l border-ink/5 bg-cream flex flex-col">
           {/* phone only: drag the handle up for a bigger panel, down for a bigger map; or tap it */}
           <div
-            className="lg:hidden flex items-center justify-center gap-2 pt-2 pb-1 touch-none select-none cursor-grab active:cursor-grabbing"
+            className="lg:hidden land:hidden flex items-center justify-center gap-2 pt-2 pb-1 touch-none select-none cursor-grab active:cursor-grabbing"
             onPointerDown={(e) => {
               sheetDrag.current = { y: e.clientY };
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -1341,9 +1377,9 @@ export default function Editor() {
                   setTab(t.id);
                   if (sheet === "peek") setSheet("half");
                 }}
-                className={`flex-1 rounded-xl py-2 text-xs font-semibold tracking-wide transition ${tab === t.id ? "bg-white shadow-sm text-ink" : "text-ink/45 hover:text-ink"}`}
+                className={`flex-1 rounded-xl py-2 land:py-1 text-xs font-semibold tracking-wide transition ${tab === t.id ? "bg-white shadow-sm text-ink" : "text-ink/45 hover:text-ink"}`}
               >
-                <div className="text-lg leading-none mb-1">{t.icon}</div>
+                <div className="text-lg leading-none mb-1 land:mb-0 land:text-base">{t.icon}</div>
                 {t.label}
               </button>
             ))}

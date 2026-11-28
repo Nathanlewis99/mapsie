@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A phone held sideways: short and wide. The editor then lays out like a computer, map left, menu right. */
+@custom-variant land (@media (orientation: landscape) and (max-height: 520px));
+
 @theme inline {
   --color-cream: #fbf6ee;
   --color-sand: #f1e8da;

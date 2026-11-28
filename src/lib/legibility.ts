@@ -69,6 +69,8 @@ export function crowding(d: Design) {
       if (!onMap(d, pos[j])) continue;
       const a = d.stops[i], b = d.stops[j];
       const pa = pos[i], pb = pos[j];
+      // The same place visited twice (e.g. back to the capital): one spot, nothing to move apart.
+      if (Math.abs(a.lng - b.lng) < 1e-4 && Math.abs(a.lat - b.lat) < 1e-4) continue;
       const ra = markerRadius(d, a), rb = markerRadius(d, b);
       const pinsHit = Math.hypot(pa.x - pb.x, pa.y - pb.y) < (ra + rb) * 0.75; // touching is fine, covering isn't
       const la = labelBox(d, a, pa.x, pa.y), lb = labelBox(d, b, pb.x, pb.y);

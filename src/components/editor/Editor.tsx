@@ -519,6 +519,13 @@ export default function Editor() {
     return new Set(crowding(design).flat()).size + crowdedStickers(design).length;
   }, [design]);
 
+  // After Uncrowd, whatever it couldn't fix shouldn't keep the button up: show it again only if
+  // something new starts overlapping.
+  const [crowdAccepted, setCrowdAccepted] = useState(0);
+  useEffect(() => {
+    if (crowdCount === 0) setCrowdAccepted(0);
+  }, [crowdCount]);
+
   // A tapped transport icon: the stop its leg leads to.
   const [selectedLeg, setSelectedLeg] = useState<string | null>(null);
   const legStop = design.stops.find((s) => s.id === selectedLeg);
@@ -947,7 +954,8 @@ export default function Editor() {
             </div>
           )}
 
-          {design.stops.length > 0 && (
+          {/* (hidden while a sticker, name or leg is selected: its toolbar sits along the top) */}
+          {design.stops.length > 0 && !selectedSticker && !selectedLabel && !selectedLeg && (
             <button
               onClick={() => setFullscreen(true)}
               title="See the whole print, full screen"
@@ -965,11 +973,14 @@ export default function Editor() {
                 <button title="Fit the poster" aria-label="Fit the poster" className="w-10 h-10 hover:bg-ink/5 border-t border-ink/10 text-sm" onClick={() => setZoom({ k: 1, x: 0, y: 0 })}>⤢</button>
               </div>
             )}
-            {crowdCount > 0 && (
+            {crowdCount > crowdAccepted && (
               <button
                 onClick={() => {
-                  store.set(tidyDesign(useEditor.getState().design));
-                  setToast("Tidied: names, stickers and photos moved apart.");
+                  const tidied = tidyDesign(useEditor.getState().design);
+                  store.set(tidied);
+                  const left = new Set(crowding({ ...useEditor.getState().design, ...tidied }).flat()).size + crowdedStickers({ ...useEditor.getState().design, ...tidied }).length;
+                  setCrowdAccepted(left);
+                  setToast(left ? "Tidied as much as we can. Tap a name or sticker on the map to move it by hand." : "Tidied: names, stickers and photos moved apart.");
                 }}
                 title="Move overlapping stops, names, stickers and photos apart (and shrink them a little if needed)"
                 className="rounded-full bg-white px-4 py-2.5 text-sm font-extrabold text-ink shadow-lg hover:bg-cream"

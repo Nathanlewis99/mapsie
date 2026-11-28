@@ -29,6 +29,10 @@ describe("legibility", () => {
   it("spots overlapping stops", () => {
     expect(crowding(crowded).length).toBeGreaterThan(0);
   });
+  it("doesn't count a place visited twice as crowding (nothing to move apart)", () => {
+    const loop = design([stop("p", "Pyongyang", 125.75, 39.03), stop("n", "Nampo", 125.4, 38.73), stop("q", "Pyongyang", 125.75, 39.03)], { center: [126, 39], zoom: 6 });
+    expect(crowding(loop)).toEqual([]);
+  });
   it("untangles them, only touching the crowded ones", () => {
     const patch = tidyCrowded(crowded);
     const after = { ...crowded, stops: crowded.stops.map((s) => ({ ...s, ...patch[s.id] })) };

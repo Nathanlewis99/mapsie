@@ -58,12 +58,17 @@ for i, p in enumerate(posts):
     if "id" not in r:
         # Instagram sometimes publishes the post and still returns an error (e.g. "Application request
         # limit reached"). Retrying then makes duplicates, so check before calling it a failure.
-        time.sleep(15)
-        st = call("GET", cid, {"fields": "status_code"})
-        if st.get("status_code") == "PUBLISHED":
+        # The container can even say ERROR when the post went up, so look at the account itself, for a
+        # couple of minutes (new posts can take a moment to appear).
+        link = None
+        for _ in range(8):
+            time.sleep(15)
             recent = call("GET", f"{IG}/media", {"fields": "permalink,caption", "limit": "5"}).get("data", [])
-            link = next((m.get("permalink") for m in recent if (m.get("caption") or "").strip() == p["caption"].strip()), "(check the profile)")
-            print(f"POST {p['n']} OK (published despite an API error: {r.get('error',{}).get('message')}) {link}", flush=True)
+            link = next((m.get("permalink") for m in recent if (m.get("caption") or "").strip() == p["caption"].strip()), None)
+            if link: break
+        st = call("GET", cid, {"fields": "status_code"})
+        if link or st.get("status_code") == "PUBLISHED":
+            print(f"POST {p['n']} OK (published despite an API error: {r.get('error',{}).get('message')}) {link or '(check the profile)'}", flush=True)
             continue
         print(f"POST {p['n']} FAILED publish: {r.get('error',{}).get('message')} (container status: {st.get('status_code')}; not published, safe to retry)", flush=True); continue
     link = call("GET", r["id"], {"fields": "permalink"}).get("permalink")

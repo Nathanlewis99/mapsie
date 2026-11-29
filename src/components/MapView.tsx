@@ -294,7 +294,8 @@ export default function MapView(props: Props) {
           const scale = Math.min(3, Math.max(0.3, (design.route.iconSize ?? 1) * (to?.iconScale ?? 1)));
           node.style.cssText = `--u:${u}px;--k:${scale};background:${c.paper};border-color:${c.accent}`;
           // In the editor, tap an icon to change that leg (mode, size, hide).
-          if (editable && to && !frozen) {
+          // (still tappable with framing locked: locking only stops the map moving)
+          if (editable && to) {
             node.style.pointerEvents = "auto";
             node.style.cursor = "pointer";
             node.title = `Leg to ${to.name}: tap to change`;

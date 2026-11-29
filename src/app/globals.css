@@ -101,6 +101,9 @@ body {
 }
 
 .mapsie-stop, .mapsie-mode, .mapsie-sticker { -webkit-text-size-adjust: none; text-size-adjust: none; }
+/* MapLibre marks markers will-change: transform, so Safari draws them once and then stretches them
+   when the poster is zoomed (pixelated icons and stickers on iPhones). Let it redraw them sharp. */
+.maplibregl-marker { will-change: auto !important; }
 .mapsie-mode {
   /* --s: smaller on short legs, so every leg keeps its icon */
   width: calc(var(--u) * 3.6 * var(--s, 1) * var(--k, 1));

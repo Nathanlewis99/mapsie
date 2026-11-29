@@ -119,6 +119,10 @@ export default function Editor() {
   // "Lock framing": the map stays put and the poster itself can be zoomed and panned,
   // so labels and stickers are easy to rearrange on a phone.
   const [locked, setLocked] = useState(false);
+  // On touch screens, framing starts locked: scrolling and pinching shouldn't move the map by accident.
+  useEffect(() => {
+    if (window.matchMedia("(pointer: coarse)").matches) setLocked(true);
+  }, []);
   const [zoom, setZoom] = useState({ k: 1, x: 0, y: 0 });
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -570,6 +574,8 @@ export default function Editor() {
     setZoom({ k: 1, x: 0, y: 0 });
     store.requestFit();
     setOffWarn(false);
+    // Touch screens: lock again once the map has moved to fit.
+    if (window.matchMedia("(pointer: coarse)").matches) setTimeout(() => setLocked(true), 1200);
   };
 
   const order = async (force?: boolean) => {

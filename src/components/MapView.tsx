@@ -97,6 +97,7 @@ export default function MapView(props: Props) {
   const screenRatio = () => (typeof window === "undefined" ? 1 : (window.devicePixelRatio || 1) * Math.min(3, Math.max(1, renderScale)));
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
+  const markerFix = useRef<MutationObserver | null>(null);
   // Set once the map exists, so a "frame the trip" request made before then (a template opened
   // straight from a link) still happens.
   const [mapReady, setMapReady] = useState(false);
@@ -179,6 +180,29 @@ export default function MapView(props: Props) {
         if (pat && !m.hasImage(e.id)) m.addImage(e.id, pat, { pixelRatio: 2 });
       });
       if (editable) m.touchZoomRotate.disableRotation();
+      // MapLibre positions markers with "rotateX(0deg) rotateZ(0deg)" even on a flat, unrotated map.
+      // That 3D transform makes iPhones (Safari, and Chrome, which uses the same engine) draw each
+      // marker once at a fixed resolution, so stickers, pins and transport icons stay blurry when
+      // the poster is zoomed. Strip the no-op rotations so they're redrawn sharp at any zoom.
+      if (!print) {
+        const flat = /\s*rotate[XZ]\(-?0(?:\.0+)?deg\)/g;
+        const fix = (el: HTMLElement) => {
+          const t = el.style.transform;
+          if (t && flat.test(t)) {
+            flat.lastIndex = 0;
+            el.style.transform = t.replace(flat, "");
+          }
+          flat.lastIndex = 0;
+        };
+        markerFix.current = new MutationObserver((list) => {
+          for (const r of list) {
+            const el = r.target as HTMLElement;
+            if (el.classList?.contains("maplibregl-marker")) fix(el);
+            r.addedNodes.forEach((n) => n instanceof HTMLElement && n.classList.contains("maplibregl-marker") && fix(n));
+          }
+        });
+        markerFix.current.observe(m.getContainer(), { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
+      }
       map.current = m;
       setMapReady(true);
       (window as unknown as { __MAPSIE_MAP?: unknown }).__MAPSIE_MAP = m; // for render checks and debugging
@@ -215,6 +239,7 @@ export default function MapView(props: Props) {
     });
     return () => {
       cancelled = true;
+      markerFix.current?.disconnect();
       map.current?.remove();
       map.current = null;
     };

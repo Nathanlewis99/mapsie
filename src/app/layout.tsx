@@ -30,6 +30,7 @@ import "@fontsource/im-fell-english-sc";
 import "@fontsource/unifrakturcook/700.css";
 import "./globals.css";
 import ErrorReporter from "@/components/ErrorReporter";
+import UpdateCheck from "@/components/UpdateCheck";
 import Analytics from "@/components/Analytics";
 import ConsentManager from "@/components/ConsentManager";
 
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body className="antialiased">
         <ErrorReporter />
+        <UpdateCheck />
         <Analytics />
         {children}
         <ConsentManager />

@@ -5,6 +5,8 @@ const nextConfig = {
   // Skew protection: each build is tagged with its git commit, so a page left open across a deploy
   // does a full load on its next navigation instead of mixing old and new code.
   ...(process.env.RENDER_GIT_COMMIT ? { deploymentId: process.env.RENDER_GIT_COMMIT.slice(0, 12) } : {}),
+  // The build's commit, so an open tab can tell when a newer version is live (see UpdateCheck).
+  env: { NEXT_PUBLIC_BUILD: (process.env.RENDER_GIT_COMMIT ?? "dev").slice(0, 12) },
   // Sticker artwork rarely changes: let browsers and Render's CDN keep it for a week.
   async headers() {
     // Security headers on every page: HTTPS only, no MIME sniffing, no framing by other

@@ -383,6 +383,20 @@ export function tidyStickers(d: Design): Record<string, Partial<StickerLike>> {
   // Biggest first: they're hardest to place.
   const order = items.map((_, i) => i).filter((i) => crowded.has(items[i].st.id)).sort((a, b) => items[b].size - items[a].size);
   for (const i of order) {
+    // Off the map altogether (e.g. a city skyline dropped at the real city): start from the nearest
+    // point just inside the map edge, so the search below can find it a clear spot.
+    {
+      const halfH = mapHalfHeight(d);
+      const half = Math.max(items[i].size, 4) / 2;
+      const { x, y } = items[i].at;
+      if (Math.abs(x) > 50 - half || Math.abs(y) > halfH - half) {
+        const cx = Math.max(-(50 - half - 1), Math.min(50 - half - 1, x));
+        const cy = Math.max(-(halfH - half - 1), Math.min(halfH - half - 1, y));
+        items[i] = { ...items[i], at: { x: cx, y: cy } };
+        const [lng, lat] = placeAt(d, cx, cy);
+        out[items[i].st.id] = { lng, lat };
+      }
+    }
     const it = items[i];
     const others = () => items.filter((_, j) => j !== i).map((o) => stickerBox(o.st, o.at, o.size));
     const minSize = Math.min(it.size, Math.max(it.st.kind === "text" ? 1.2 : 4, it.size * 0.6));

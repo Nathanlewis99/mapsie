@@ -352,8 +352,9 @@ export default function MapView(props: Props) {
         // Below the water layer, so the sea crisply trims the country shapes.
         m.addLayer({ id: VISITED_SRC, type: "fill", source: VISITED_SRC, paint: {} }, m.getLayer("water") ? "water" : undefined);
       }
-      const pal = visitedPalette(d.theme.colors.accent, lookOf(d.theme), WASH_COLOURS);
-      m.setPaintProperty(VISITED_SRC, "fill-color", d.visited.multi === false ? d.theme.colors.accent : (["match", ["%", ["get", "ci"], pal.length], ...pal.flatMap((col, i) => [i, col]), d.theme.colors.accent] as never));
+      const base = d.visited.color ?? d.theme.colors.accent;
+      const pal = visitedPalette(base, lookOf(d.theme), WASH_COLOURS);
+      m.setPaintProperty(VISITED_SRC, "fill-color", d.visited.multi === false ? base : (["match", ["%", ["get", "ci"], pal.length], ...pal.flatMap((col, i) => [i, col]), base] as never));
       m.setPaintProperty(VISITED_SRC, "fill-opacity", d.visited.opacity);
     };
     if (!d.visited.show) return apply(EMPTY);

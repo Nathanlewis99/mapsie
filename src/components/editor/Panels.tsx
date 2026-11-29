@@ -24,6 +24,7 @@ import {
   type OriginalStyle,
 } from "@/lib/originals";
 import { FONTS } from "@/lib/fonts";
+import { loadCountries, visitedCountries } from "@/lib/countries";
 import type { Design } from "@/lib/types";
 import { merc, viewBox } from "@/lib/inset";
 import { getRegion, REGIONS } from "@/lib/products";
@@ -512,6 +513,18 @@ export function StylePanel() {
   const t = design.theme;
   const anyLabels = design.stops.some((x) => x.showLabel);
   const anyDates = design.stops.some((x) => x.date?.trim());
+  // How many countries the highlight covers (to explain what it does on a one-country trip).
+  const [visitedN, setVisitedN] = useState<number | null>(null);
+  const stopsKey = design.stops.map((s) => `${s.lng},${s.lat}`).join(";");
+  useEffect(() => {
+    if (!design.visited.show) return setVisitedN(null);
+    let done = false;
+    loadCountries().then((all) => !done && setVisitedN(visitedCountries(all, design.stops).features.length)).catch(() => {});
+    return () => {
+      done = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [design.visited.show, stopsKey]);
   return (
     <div className="space-y-6">
       <div>
@@ -557,7 +570,14 @@ export function StylePanel() {
         <div className="grid grid-cols-3 gap-2 pt-1">
           {COLOR_FIELDS.map((f) => (
             <label key={f.key} className="flex items-center gap-2 rounded-xl bg-white border border-ink/5 px-2 py-1.5 cursor-pointer">
-              <input type="color" value={t.colors[f.key]} onChange={(e) => setColors({ [f.key]: e.target.value })} className="w-6 h-6 rounded-md cursor-pointer border-0 p-0 bg-transparent" />
+              <input
+                type="color"
+                value={t.colors[f.key]}
+                onChange={(e) => {
+                  // The visited-countries highlight starts in the route colour: keep it there when the route changes.
+                  if (f.key === "accent" && design.visited.show && !design.visited.color) set({ visited: { ...design.visited, color: t.colors.accent } });
+                  setColors({ [f.key]: e.target.value });
+                }} className="w-6 h-6 rounded-md cursor-pointer border-0 p-0 bg-transparent" />
               <span className="text-xs font-bold">{f.label}</span>
             </label>
           ))}
@@ -604,6 +624,13 @@ export function StylePanel() {
         {design.visited.show && (<>
           <Slider label="Highlight" min={0.1} max={0.8} step={0.05} value={design.visited.opacity} onChange={(v) => set({ visited: { ...design.visited, opacity: v } }, "visited-opacity")} />
           <Toggle on={design.visited.multi !== false} onChange={(v) => set({ visited: { ...design.visited, multi: v } })} label="🎨 A different colour for each country" />
+          <label className="flex items-center gap-3 py-1.5 text-sm font-semibold">
+            <span className="w-24 shrink-0">{design.visited.multi !== false ? "Base colour" : "Colour"}</span>
+            <input type="color" value={design.visited.color ?? t.colors.accent} onChange={(e) => set({ visited: { ...design.visited, color: e.target.value } }, "visited-color")} className="w-8 h-8 rounded-md cursor-pointer border-0 p-0 bg-transparent" />
+          </label>
+          {visitedN === 1 && (
+            <p className="text-xs font-semibold text-ink/60 bg-sand/70 rounded-xl px-3 py-2">All your stops are in one country, so this colours the whole country. Turn it off to keep the map plain.</p>
+          )}
         </>)}
         <Toggle on={t.relief} onChange={(v) => setTheme({ relief: v })} label="⛰️ Terrain shading" />
         <Toggle on={t.hypso} onChange={(v) => setTheme({ hypso: v })} label="🏔️ Colour land by height" />
@@ -700,6 +727,8 @@ export function StylePanel() {
 /** Overlapping stops and how readable the smallest name will be when printed. */
 export function StopsCheck({ crowdingOnly = false }: { crowdingOnly?: boolean }) {
   const { design, set } = useEditor();
+  // What's still crowded after a tidy (it can't fix everything): stop offering the button for those.
+  const [leftAfterTidy, setLeftAfterTidy] = useState<number | null>(null);
   if (design.stops.length < 1 && design.stickers.length < 1) return null;
   const pairs = crowding(design);
   const crowded = new Set(pairs.flat()).size;
@@ -710,7 +739,12 @@ export function StopsCheck({ crowdingOnly = false }: { crowdingOnly?: boolean })
   const rec = recommendedProduct(design);
   const bigger = rec && rec.widthCm > p.widthCm ? rec : null;
   // Stops first (names move, then shrink), then stickers, photos and notes make room around them.
-  const tidy = () => set(tidyDesign(design));
+  const tidy = () => {
+    const after = { ...design, ...tidyDesign(design) };
+    set(tidyDesign(design));
+    setLeftAfterTidy(new Set(crowding(after).flat()).size + crowdedStickers(after).length);
+  };
+  const triedAll = leftAfterTidy !== null && crowded + crowdedItems <= leftAfterTidy;
   const what = small.number < small.label ? "pin numbers" : `“${small.labelStop}”`;
   const crowdedIds = new Set(pairs.flat());
   const canShrink = crowdedItems > 0 || design.stops.some((s) => crowdedIds.has(s.id) && ((s.markerScale ?? 1) > MIN_STOP_SCALE + 0.01 || (s.labelScale ?? 1) > MIN_STOP_SCALE + 0.01));
@@ -720,7 +754,9 @@ export function StopsCheck({ crowdingOnly = false }: { crowdingOnly?: boolean })
       {(crowded > 0 || crowdedItems > 0) && (
         <div className="rounded-2xl bg-coral/10 p-3 text-sm">
           <div className="font-extrabold">⚠️ {parts.join(" and ")} {crowded + crowdedItems === 1 ? "is" : "are"} crowded or off the map</div>
-          {canShrink ? (
+          {triedAll ? (
+            <p className="text-ink/60 text-xs mt-0.5">We&apos;ve tidied as much as we can. Drag the rest apart on the map, tap a name and choose Hide, or zoom the map in a little.</p>
+          ) : canShrink ? (
             <>
               <p className="text-ink/60 text-xs mt-0.5">Move and shrink just the crowded ones (everything else stays put). You can undo it.</p>
               <button onClick={tidy} className="mt-2 rounded-full bg-coral px-4 py-1.5 text-sm font-extrabold text-white hover:bg-coral-dark">✨ Tidy crowded items</button>

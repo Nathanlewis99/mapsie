@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TEXT, normalizeDesign, type Design } from "@/lib/types";
-import { crowding, recommendedProduct, smallestText, tidyCrowded } from "@/lib/legibility";
+import { crowdedStickers, crowding, recommendedProduct, smallestText, tidyCrowded, tidyDesign } from "@/lib/legibility";
 
 const stop = (id: string, name: string, lng: number, lat: number) => ({ id, name, lng, lat, showLabel: true });
 const design = (stops: ReturnType<typeof stop>[], view: Partial<Design["view"]> = {}) =>
@@ -32,6 +32,14 @@ describe("legibility", () => {
   it("doesn't count a place visited twice as crowding (nothing to move apart)", () => {
     const loop = design([stop("p", "Pyongyang", 125.75, 39.03), stop("n", "Nampo", 125.4, 38.73), stop("q", "Pyongyang", 125.75, 39.03)], { center: [126, 39], zoom: 6 });
     expect(crowding(loop)).toEqual([]);
+  });
+  it("brings a sticker that's far off the map back onto it", () => {
+    const d = design([stop("p", "Pyongyang", 125.75, 39.03), stop("n", "Nampo", 125.4, 38.73)], { center: [126, 39], zoom: 6 });
+    const withSticker = { ...d, stickers: [{ id: "s1", kind: "original", name: "amsterdam-skyline", src: "", lng: 4.9, lat: 52.37, size: 15, rotation: 0 }] } as Design;
+    expect(crowdedStickers(withSticker)).toEqual(["s1"]);
+    const after = { ...withSticker, ...tidyDesign(withSticker) };
+    expect(crowdedStickers(after)).toEqual([]);
+    expect(Math.abs(after.stickers[0].lng - 126)).toBeLessThan(5);
   });
   it("untangles them, only touching the crowded ones", () => {
     const patch = tidyCrowded(crowded);

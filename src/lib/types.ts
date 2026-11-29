@@ -153,7 +153,7 @@ export interface Design {
   stops: Stop[];
   route: { show: boolean; style: RouteStyle; curved: boolean; width: number; modeIcons: boolean; /** Art style of the transport icons. */ iconArt?: ArtStyleId; /** Size of all the transport icons (1 = standard). */ iconSize?: number };
   markers: { style: MarkerStyle; showDates: boolean; size: number; labelSize: number };
-  visited: { show: boolean; opacity: number; /** Each country its own colour (default) rather than all in the route colour. */ multi?: boolean };
+  visited: { show: boolean; opacity: number; /** Each country its own colour (default) rather than all in the route colour. */ multi?: boolean; /** The highlight's own colour (unset: the route colour). */ color?: string };
   stickers: Sticker[];
   text: TextStyle;
   stickerStyle: ArtStyleId; // default style for new stickers
@@ -229,7 +229,7 @@ export function normalizeDesign(d: Partial<Design> & Pick<Design, "id">): Design
     theme: x.theme && { ...x.theme, hypso: x.theme.hypso ?? false, physical: x.theme.physical ?? false, details: { ...NO_DETAILS, ...(x.theme.details ?? {}) } },
     route: { show: r.show ?? true, style: r.style ?? "auto", curved: r.curved ?? true, width: r.width ?? 0.45, modeIcons: r.modeIcons ?? true, iconArt: r.iconArt ?? "cartoon", ...(r.iconSize ? { iconSize: r.iconSize } : {}) },
     markers: { style: m.style ?? "number", showDates: m.showDates ?? false, size: m.size ?? 1, labelSize: m.labelSize ?? 1 },
-    visited: { show: v.show ?? false, opacity: v.opacity ?? 0.35, ...(v.multi !== undefined ? { multi: v.multi } : {}) },
+    visited: { show: v.show ?? false, opacity: v.opacity ?? 0.35, ...(v.multi !== undefined ? { multi: v.multi } : {}), ...(typeof v.color === "string" ? { color: v.color } : {}) },
     text: { ...DEFAULT_TEXT, ...(x.text ?? {}) },
     stickerStyle: x.stickerStyle ?? "cartoon",
     originals: x.originals ?? { style: "papercut", palette: "auto" },

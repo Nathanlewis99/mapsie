@@ -13,24 +13,10 @@ const root = resolve(process.argv[2] ?? "public/stickers/originals");
 const only = process.argv.slice(3);
 const BASES = ["natural", "golden", "coastal", "meadow", "blush", "dusk"];
 
-// Tuned in pixels for a 768px sticker: gently wobbling edges, colour that bleeds a little, darker
-// pigment pooled at the edges of each wash, and a light paper grain.
-const FILTER = `<svg width="0" height="0" style="position:absolute"><filter id="wc" x="-5%" y="-5%" width="110%" height="110%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-<feTurbulence type="fractalNoise" baseFrequency="0.009" numOctaves="3" seed="11" result="flow"/>
-<feDisplacementMap in="SourceGraphic" in2="flow" scale="10" xChannelSelector="R" yChannelSelector="G" result="bled"/>
-<feGaussianBlur in="bled" stdDeviation="2.7" result="bleed"/>
-<feComponentTransfer in="bleed" result="bleedA"><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
-<feGaussianBlur in="bled" stdDeviation="0.7" result="soft"/>
-<feComponentTransfer in="soft" result="wash"><feFuncA type="linear" slope="0.9"/></feComponentTransfer>
-<feMorphology in="soft" operator="erode" radius="2.5" result="inner"/>
-<feComposite in="soft" in2="inner" operator="out" result="rimRaw"/>
-<feGaussianBlur in="rimRaw" stdDeviation="1.4" result="rimSoft"/>
-<feColorMatrix in="rimSoft" type="matrix" values="0.62 0 0 0 0  0 0.62 0 0 0  0 0 0.62 0 0  0 0 0 0.42 0" result="rim"/>
-<feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="2" seed="5" result="paper"/>
-<feColorMatrix in="paper" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -0.22 1.08" result="paperA"/>
-<feMerge result="paint"><feMergeNode in="bleedA"/><feMergeNode in="wash"/><feMergeNode in="rim"/></feMerge>
-
-</filter></svg>`;
+// The treatment itself lives in src/lib/watercolour.ts (print uses it too), read from there.
+const lib = readFileSync(new URL("../../src/lib/watercolour.ts", import.meta.url), "utf8");
+const PRIMS = /WATERCOLOUR_PRIMITIVES = `([\s\S]*?)`;/.exec(lib)[1];
+const FILTER = `<svg width="0" height="0" style="position:absolute"><filter id="wc" x="-5%" y="-5%" width="110%" height="110%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">${PRIMS}</filter></svg>`;
 
 const dirs = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && (!only.length || only.includes(d.name))).map((d) => d.name).sort();
 const browser = await chromium.launch();

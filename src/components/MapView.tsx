@@ -11,7 +11,8 @@ import { loadCountries, visitedCountries } from "@/lib/countries";
 import { fontBold, fontCss } from "@/lib/fonts";
 import { getArtStyle, stickerSrc } from "@/lib/stickers";
 import { buildPhoto } from "@/lib/photoStyle";
-import { originalFinish, originalSrc, resolvePalette } from "@/lib/originals";
+import { getOriginal, originalFinish, originalSrc, resolvePalette } from "@/lib/originals";
+import { WATERCOLOUR_BASES, watercolourSvg } from "@/lib/watercolour";
 import { filterId } from "./StickerFilters";
 import { TINY_PIN } from "@/lib/legibility";
 
@@ -589,6 +590,19 @@ export default function MapView(props: Props) {
             node.style.width = `${px}px`;
             node.style.height = `${photo.height}px`;
             inner = photo.el;
+          } else if (print && st.kind === "original" && st.name && st.origStyle === "watercolour") {
+            // Print: the watercolour drawn from the vector art at the print's own resolution (screens use
+            // a finished 640px image), so big watercolour stickers on big prints stay sharp.
+            node.style.width = `${px}px`;
+            node.style.height = `${px}px`;
+            const have = getOriginal(st.name)?.papercut ?? [];
+            const base = originalSrc(st.name, "papercut", WATERCOLOUR_BASES.find((p) => have.includes(p)) ?? "golden");
+            inner = document.createElement("div");
+            inner.innerHTML = watercolourSvg(base, `wc-${st.id}`, px);
+            const w = window as unknown as { __MAPSIE_WAIT?: Promise<unknown>[] };
+            const pre = new Image();
+            pre.src = base;
+            (w.__MAPSIE_WAIT ??= []).push(pre.decode().catch(() => {}));
           } else {
             node.style.width = `${px}px`;
             node.style.height = `${px}px`;

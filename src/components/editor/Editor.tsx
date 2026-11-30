@@ -9,6 +9,7 @@ import { PRESETS } from "@/lib/themes";
 import EmailDesign from "./EmailDesign";
 import SaveOffer from "./SaveOffer";
 import ExitPoll from "./ExitPoll";
+import StickerEditor from "./StickerEditor";
 import { countdown, myOffer, type MyOffer } from "@/lib/offers";
 import { adEvent } from "@/lib/adTrack";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -518,6 +519,19 @@ export default function Editor() {
   const fitW = Math.min(box.w - pad, (box.h - pad) / aspect);
   const posterW = Math.floor(Math.max(180, fitW - frameWidth(design, fitW) * 2));
   const sel = design.stickers.find((s) => s.id === selectedSticker);
+  // Phones get a short sticker bar with "Edit", which opens the full-screen sticker editor.
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const on = () => setPhone(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  const [editingSticker, setEditingSticker] = useState(false);
+  useEffect(() => {
+    if (!sel) setEditingSticker(false);
+  }, [sel]);
   const price = itemPrice(design, region);
 
   useEffect(() => {
@@ -1183,7 +1197,15 @@ export default function Editor() {
               <button className="px-3 py-1 shrink-0 rounded-full hover:bg-white/15 opacity-70" onClick={() => setSelectedLeg(null)}>Done</button>
             </div>
           )}
-          {sel && (
+          {sel && phone && (
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-full bg-ink text-white px-2 py-1.5 shadow-xl text-sm font-bold max-w-[96%]">
+              <button onClick={() => setEditingSticker(true)} className="rounded-full bg-coral px-4 py-1.5 font-extrabold whitespace-nowrap">✏️ Edit sticker</button>
+              <button title="Duplicate" aria-label="Duplicate" className="px-3 py-1 rounded-full hover:bg-white/15" onClick={() => store.addSticker({ ...sel, lng: sel.lng + 40 * (360 / (512 * 2 ** design.view.zoom)) })}>⧉</button>
+              <button title="Delete" aria-label="Delete" className="px-3 py-1 rounded-full hover:bg-coral" onClick={() => store.removeSticker(sel.id)}>🗑</button>
+              <button className="px-3 py-1 rounded-full hover:bg-white/15 opacity-70" onClick={() => store.select(null)}>Done</button>
+            </div>
+          )}
+          {sel && !phone && (
             <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-ink text-white px-2 py-1.5 shadow-xl text-sm font-bold max-w-[96%] overflow-x-auto">
               {sel.kind === "text" && (
                 <>
@@ -1416,6 +1438,18 @@ export default function Editor() {
         <div className="sm:hidden fixed right-3 top-[64px] z-30 rounded-full bg-coral px-3 py-1 text-xs font-extrabold text-white shadow-lg tabular-nums pointer-events-none">
           {offer.pct}% off · ⏱️ {countdown(offer)}
         </div>
+      )}
+      {sel && phone && editingSticker && (
+        <StickerEditor
+          sticker={sel}
+          design={design}
+          effects={EFFECTS}
+          onChange={(patch, key) => store.updateSticker(sel.id, patch, key)}
+          onDuplicate={() => (store.addSticker({ ...sel, lng: sel.lng + 40 * (360 / (512 * 2 ** design.view.zoom)) }), setToast("Duplicated: the copy is next to it on the map."))}
+          onFront={() => (store.removeSticker(sel.id), store.addSticker({ ...sel }))}
+          onDelete={() => (store.removeSticker(sel.id), setEditingSticker(false))}
+          onClose={() => setEditingSticker(false)}
+        />
       )}
       {poll && !saveOpen && !emailOpen && (
         <ExitPoll onClose={() => setPoll(false)} context={{ stops: design.stops.length, stickers: design.stickers.length, tab }} />

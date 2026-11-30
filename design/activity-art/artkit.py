@@ -39,6 +39,46 @@ PAPERCUT_PALETTES: dict[str, dict[str, str]] = {
                  dark="#0B0F1C", light="#E8EDF7", pop="#E4572E"),
 }
 
+# "Natural": daytime colours as close to the real thing as we can, chosen by what the sticker shows
+# (green hills for a safari, brick and stone for a city, blues for the sea, white for snow). Each
+# concept's own natural colours (overrides: a yellow giraffe, a black penguin) still apply on top.
+NATURAL_PALETTES: dict[str, dict[str, str]] = {
+    "land": dict(sky="#CFE8F7", sky2="#E6F3FB", glow="#FFE9A8", glow2="#FFD55C", far="#A9C7A1", mid="#7FAE6E",
+                 near="#5B8F4E", deep="#3E6B3A", ground="#D9C49A", hero="#C0392B", hero2="#F4D35E", mark="#2E2E2E",
+                 dark="#3B2F27", light="#FFFFFF", pop="#E4572E"),
+    "city": dict(sky="#CFE6F5", sky2="#E4F1FA", glow="#FFE9A8", glow2="#FFD55C", far="#B9C3CC", mid="#C79A72",
+                 near="#9E5B45", deep="#4E5560", ground="#CBB79A", hero="#3F6E9E", hero2="#F2C94C", mark="#2B2D42",
+                 dark="#2F2A28", light="#FFFFFF", pop="#D1495B"),
+    "water": dict(sky="#CDE9F6", sky2="#E3F4FB", glow="#FFE9A8", glow2="#FFD55C", far="#8FD0E0", mid="#4FA9C6",
+                  near="#2A7FA8", deep="#134E73", ground="#EED9A9", hero="#E4572E", hero2="#F2C94C", mark="#1B2A38",
+                  dark="#1E2B33", light="#FFFFFF", pop="#FF7A5C"),
+    "snow": dict(sky="#D4ECF8", sky2="#EAF6FC", glow="#FFF0B8", glow2="#FFDF7A", far="#E3EEF5", mid="#B9D2E2",
+                 near="#8DB0C8", deep="#4E7491", ground="#F4F7FA", hero="#D1495B", hero2="#F2C94C", mark="#22303C",
+                 dark="#2C3A44", light="#FFFFFF", pop="#E4572E"),
+}
+NATURAL_FAMILY = {"City skylines": "city", "Landmarks": "city", "Culture & sightseeing": "city", "Food & drink": "city",
+                  "Nightlife & fun": "city", "Water": "water", "Snow & ice": "snow"}
+CATEGORY_OF: dict[str, str] = {}  # activity id -> category, filled in by build.py
+
+
+import re as _re
+_NIGHT = _re.compile(r"night|star|aurora|moon|firework|telescope|observ|lantern|galaxy|milky|neon|bonfire|campfire|candle")
+_WATER = _re.compile(r"sea|ocean|whale|dolphin|shark|turtle|fish|coral|reef|snorkel|(?<!sky)div(e|ing)|scuba|surf|boat|ship|sail|kayak|canoe|"
+                     r"ferry|cruise|beach|island|lake|river|penguin|seal|octopus|jelly|crab|harbou?r|lighthouse|swim|water|wave|"
+                     r"paddle|raft|yacht|orca|manta|otter|pier|lagoon|fjord|canal|gondola")
+
+
+def natural_family(activity: str, name: str = "") -> str:
+    """Which natural colours suit a sticker: its category, then what it shows (sea, night)."""
+    text = f"{activity} {name}".lower()
+    if _NIGHT.search(text):
+        return "night"
+    fam = NATURAL_FAMILY.get(CATEGORY_OF.get(activity, ""), "land")
+    if fam == "land" and _WATER.search(text):
+        return "water"
+    return fam
+
+
 # Line style: ink for every line, one spot colour, a soft wash disc behind,
 # and "paper" to fill shapes (so lines don't show through each other).
 LINE_PALETTES: dict[str, dict[str, str]] = {
@@ -169,7 +209,12 @@ class Concept:
         return all(distinct(c[a], c[b]) for a, b in self.checks if role is None or role in (a, b))
 
     def colours(self, palette: str) -> dict[str, str]:
-        base = {**PAPERCUT_PALETTES[palette], **self.overrides}
+        if palette == "natural":
+            fam = natural_family(self.activity, f"{self.id} {self.title}")
+            nat = PAPERCUT_PALETTES["dusk"] if fam == "night" else NATURAL_PALETTES[fam]  # real night is dusk's navy
+            base = {**nat, **self.overrides}
+        else:
+            base = {**PAPERCUT_PALETTES[palette], **self.overrides}
         c = dict(base)
         for role, candidates in self.fixes.items():
             if self._ok(c, role):
@@ -183,7 +228,8 @@ class Concept:
 
     def good_palettes(self) -> list[str]:
         """Palettes where every touching pair of roles has enough contrast (after fixes)."""
-        return [p for p in self.palettes if self._ok(self.colours(p))]
+        # "natural" is offered for every concept, when its colours pass the same checks.
+        return [p for p in [*self.palettes, "natural"] if self._ok(self.colours(p))]
 
 
 def render(concept: Concept, style: str, palette: str) -> str:

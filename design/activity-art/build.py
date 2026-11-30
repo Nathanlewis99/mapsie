@@ -19,11 +19,13 @@ HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "concepts"))
+import artkit  # noqa: E402
 from artkit import LINE_PALETTES, render, contrast, delta_e  # noqa: E402
 import polish  # noqa: E402
 
 OUT = HERE / "out"
 ACTIVITIES = {a["id"]: a for a in json.loads((HERE / "activities.json").read_text())}
+artkit.CATEGORY_OF.update({k: v["category"] for k, v in ACTIVITIES.items()})
 
 
 def all_modules():
@@ -90,10 +92,15 @@ def export(mods: list[str]):
     for mod in mods:
         items += json.loads((OUT / f"manifest-{mod}.json").read_text())
     dest = ROOT / "public" / "stickers" / "originals"
+    # Keep artwork made elsewhere (the painted .webp versions) while replacing the generated SVGs.
+    keep = {f: f.read_bytes() for f in dest.glob("*/*") if f.suffix != ".svg"} if dest.exists() else {}
     if dest.exists():
         shutil.rmtree(dest)
     for it in items:
         shutil.copytree(OUT / it["id"], dest / it["id"])
+    for f, data in keep.items():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
     # Papercut shadows as flat shapes, not SVG filters (iPhones draw filtered SVGs blurry).
     import subprocess
     subprocess.run([sys.executable, str(ROOT / "scripts" / "build" / "flatten-shadows.py"), str(dest)], check=True)

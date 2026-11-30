@@ -87,7 +87,7 @@ export default function StickerEditor({
   const origStyles: OriginalStyle[] = st.kind === "original" && st.name ? ["papercut", "line", "engraved", "handcoloured", ...(PAINTED.has(st.name) ? (["painted"] as OriginalStyle[]) : [])] : [];
   const style = st.origStyle ?? "papercut";
   const paletteBase = style === "handcoloured" ? "papercut" : style;
-  const palettes = st.kind === "original" && st.name && (paletteBase === "papercut" || paletteBase === "line") ? getOriginal(st.name)?.[paletteBase] ?? [] : [];
+  const palettes = st.kind === "original" && st.name && (paletteBase === "papercut" || paletteBase === "line") ? [...(getOriginal(st.name)?.[paletteBase] ?? [])].sort((a, b) => Number(b === "natural") - Number(a === "natural")) : [];
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-cream" role="dialog" aria-label="Edit sticker">

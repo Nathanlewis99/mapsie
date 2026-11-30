@@ -38,13 +38,14 @@ export const ORIGINAL_CATEGORIES = [...new Set(ORIGINALS.map((o) => o.category))
 export const PALETTE_NAMES: Record<OriginalStyle, Record<string, string>> = {
   painted: {},
   engraved: {},
-  handcoloured: { golden: "Golden hour", coastal: "Coastal", meadow: "Meadow", blush: "Blush", dusk: "Dusk" },
-  papercut: { golden: "Golden hour", coastal: "Coastal", meadow: "Meadow", blush: "Blush", dusk: "Dusk" },
+  handcoloured: { natural: "Natural", golden: "Golden hour", coastal: "Coastal", meadow: "Meadow", blush: "Blush", dusk: "Dusk" },
+  papercut: { natural: "Natural", golden: "Golden hour", coastal: "Coastal", meadow: "Meadow", blush: "Blush", dusk: "Dusk" },
   line: { classic: "Classic", forest: "Forest", ocean: "Ocean", night: "Night" },
 };
 
 /** Swatch colours for the palette picker. */
 export const PALETTE_SWATCH: Record<string, [string, string, string]> = {
+  natural: ["#CFE8F7", "#7FAE6E", "#C79A72"], // daytime, as close to the real thing as we can
   golden: ["#FDE7C8", "#F6A96B", "#3E7CB1"],
   coastal: ["#E6F6F7", "#5FBCC6", "#FF7A5C"],
   meadow: ["#EEF6E4", "#8CC084", "#E76F51"],

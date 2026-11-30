@@ -107,6 +107,7 @@ def export(mods: list[str]):
     # The extra styles, made as files rather than browser filters (gold, neon, retro, die-cut, watercolour).
     subprocess.run([sys.executable, str(ROOT / "scripts" / "build" / "originals-styles.py"), str(dest)], check=True)
     subprocess.run(["node", str(ROOT / "scripts" / "build" / "originals-watercolour.mjs"), str(dest)], check=True, cwd=ROOT)
+    subprocess.run(["npx", "-y", "tsx@4.20.3", "--tsconfig", "scripts/build/tsconfig.jsx.json", "scripts/build/originals-vintage.tsx", str(dest)], check=True, cwd=ROOT)
     catalogue = [{"id": it["id"], "activity": it["activity"], "title": it["title"],
                   "label": ACTIVITIES[it["activity"]]["label"], "category": ACTIVITIES[it["activity"]]["category"],
                   "keywords": ACTIVITIES[it["activity"]].get("keywords", ""),

@@ -34,8 +34,33 @@ export const stylesFor = (id?: string): OriginalStyle[] => [
 ];
 
 /** Vintage versions are the line or papercut art with an engraving finish (see StickerFilters). */
+/**
+ * Print only: the vintage styles are applied live to the vector art (with VINTAGE_COLOURS) so they're
+ * sharp at print resolution. Screens use the finished images from originalSrc and need no filter.
+ */
 export const originalFinish = (style: OriginalStyle | undefined): "engraved" | "handcoloured" | null =>
   style === "engraved" || style === "handcoloured" ? style : null;
+/** The colours the vintage styles are made in: Victorian sepia ink on cream (the Heritage map). */
+export const VINTAGE_COLOURS = { land: "#f2e8d0", water: "#d8ccad", park: "#ebe0c4", roads: "#f7efdc", borders: "#5b4630", labels: "#3a2a19", accent: "#c08b2c", paper: "#efe4c9", ink: "#3a2a19" };
+/**
+ * Print: a vintage sticker as an SVG, drawn in a fixed 512-unit frame (with the same margin as the
+ * screen images) and scaled to the print size. Drawing the filter large keeps the engraving's hatch
+ * lines; applied straight to a small image they're finer than a pixel and vanish.
+ */
+export function vintageSvg(id: string, style: OriginalStyle, filterRef: string, px: number): string | null {
+  const src = vintageSource(id, style);
+  if (!src) return null;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 552 552" width="${px}" height="${px}" style="display:block;overflow:visible"><image href="${src}" width="512" height="512" filter="url(#${filterRef})"/></svg>`;
+}
+/** Print: the vector art a vintage style is drawn from (engraved: the line drawing; hand-coloured: natural papercut). */
+export function vintageSource(id: string, style: OriginalStyle): string | null {
+  if (style === "engraved") return originalSrc(id, "line", "classic");
+  if (style === "handcoloured") {
+    const have = getOriginal(id)?.papercut ?? [];
+    return originalSrc(id, "papercut", ["natural", "golden", "coastal", "meadow", "blush", "dusk"].find((p) => have.includes(p)) ?? "golden");
+  }
+  return null;
+}
 
 export interface OriginalDef {
   id: string;
@@ -63,7 +88,7 @@ export const PALETTE_NAMES: Record<OriginalStyle, Record<string, string>> = {
   diecut: {},
   gold: {},
   neon: {},
-  handcoloured: { natural: "Natural", golden: "Golden hour", coastal: "Coastal", meadow: "Meadow", blush: "Blush", dusk: "Dusk" },
+  handcoloured: {},
   papercut: { natural: "Natural", golden: "Golden hour", coastal: "Coastal", meadow: "Meadow", blush: "Blush", dusk: "Dusk" },
   line: { classic: "Classic", forest: "Forest", ocean: "Ocean", night: "Night" },
 };
@@ -119,10 +144,10 @@ export const getOriginal = (id: string) => ORIGINALS.find((o) => o.id === id);
 
 /** File for a concept; if the palette isn't available for it (it would clash), use the nearest one that is. */
 export function originalSrc(id: string, style: OriginalStyle, palette: string): string {
-  if (style === "engraved") return originalSrc(id, "line", "classic");
+  // Vintage styles: finished images for screens (made by scripts/build/originals-vintage.tsx).
+  if (style === "engraved" || style === "handcoloured") return `/stickers/originals/${id}/${style}.webp`;
   if (style === "watercolour") return `/stickers/originals/${id}/watercolour.webp`;
   if (FIXED_STYLES.includes(style)) return `/stickers/originals/${id}/${style}.svg`;
-  if (style === "handcoloured") return originalSrc(id, "papercut", palette);
   if (style === "painted") {
     // Painted art is one natural-colour version; concepts not painted yet use papercut.
     if (PAINTED.has(id)) return `/stickers/originals/${id}/painted.webp`;

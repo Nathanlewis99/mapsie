@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import StickerFilters, { filterId } from "@/components/StickerFilters";
 import { FONTS, fontBold, fontCss } from "@/lib/fonts";
 import { ART_STYLES, getArtStyle, stickerSrc, type ArtStyleId } from "@/lib/stickers";
-import { PALETTE_NAMES, PALETTE_SWATCH, STYLE_LABELS, getOriginal, originalFinish, originalSrc, resolvePalette, stylesFor, type OriginalStyle } from "@/lib/originals";
+import { PALETTE_NAMES, PALETTE_SWATCH, STYLE_LABELS, getOriginal, originalSrc, resolvePalette, stylesFor, type OriginalStyle } from "@/lib/originals";
 import { PHOTO_BORDERS, PHOTO_BORDER_COLOURS, PHOTO_FILTERS, PHOTO_SHAPES, buildPhoto, photoLook, type PhotoBorder, type PhotoFilter, type PhotoShape } from "@/lib/photoStyle";
 import type { Design, Sticker, TextEffect } from "@/lib/types";
 
@@ -37,14 +37,12 @@ export default function StickerEditor({
 
   // What the sticker looks like, at a given style/palette/art (for the big preview and the choices).
   const origImg = (style: OriginalStyle, palette: string, cls: string) => {
-    const finish = originalFinish(style);
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={originalSrc(st.name!, style, resolvePalette(palette, design.theme.presetId, style))}
         alt=""
         className={cls}
-        style={finish ? { filter: `url(#${filterId(PREFIX, finish)})` } : undefined}
       />
     );
   };

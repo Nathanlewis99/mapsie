@@ -11,7 +11,7 @@ import { loadCountries, visitedCountries } from "@/lib/countries";
 import { fontBold, fontCss } from "@/lib/fonts";
 import { getArtStyle, stickerSrc } from "@/lib/stickers";
 import { buildPhoto } from "@/lib/photoStyle";
-import { getOriginal, originalFinish, originalSrc, resolvePalette } from "@/lib/originals";
+import { getOriginal, originalFinish, originalSrc, resolvePalette, vintageSource, vintageSvg } from "@/lib/originals";
 import { WATERCOLOUR_BASES, watercolourSvg } from "@/lib/watercolour";
 import { filterId } from "./StickerFilters";
 import { TINY_PIN } from "@/lib/legibility";
@@ -451,7 +451,12 @@ export default function MapView(props: Props) {
         ? originalSrc(m.name, m.origStyle ?? "papercut", resolvePalette(m.palette ?? "auto", design.theme.presetId, m.origStyle ?? "papercut"))
         : stickerSrc(m.name, m.art);
     const art = m.kind === "sticker" ? getArtStyle(m.art) : null;
-    const finish = art && art.finish !== "none" ? art.finish : m.kind === "original" ? originalFinish(m.origStyle) : null;
+    const vintage = print && m.kind === "original" ? originalFinish(m.origStyle) : null;
+    if (vintage) {
+      const svg = vintageSvg(m.name, m.origStyle!, `${filterPrefix}-vintage-${vintage}`, 100);
+      if (svg) return `<div class="mapsie-stop-sticker">${svg.replace('width="100" height="100"', 'width="100%" height="100%"')}</div>`;
+    }
+    const finish = art && art.finish !== "none" ? art.finish : null;
     const filter = finish ? `filter:url(#${filterId(filterPrefix, finish)});` : "";
     return `<img class="mapsie-stop-sticker" src="${src}" alt="" draggable="false" style="${filter}${art?.blend ? `mix-blend-mode:${art.blend};` : ""}">`;
   }
@@ -590,6 +595,17 @@ export default function MapView(props: Props) {
             node.style.width = `${px}px`;
             node.style.height = `${photo.height}px`;
             inner = photo.el;
+          } else if (print && st.kind === "original" && st.name && originalFinish(st.origStyle)) {
+            // Print: vintage styles (engraved, hand-coloured) drawn live on the vector art in a large frame
+            // (screens use finished images), so they're sharp and keep their hatching at print resolution.
+            node.style.width = `${px}px`;
+            node.style.height = `${px}px`;
+            inner = document.createElement("div");
+            inner.innerHTML = vintageSvg(st.name, st.origStyle!, `${filterPrefix}-vintage-${originalFinish(st.origStyle)}`, px) ?? "";
+            const w = window as unknown as { __MAPSIE_WAIT?: Promise<unknown>[] };
+            const pre = new Image();
+            pre.src = vintageSource(st.name, st.origStyle!) ?? "";
+            (w.__MAPSIE_WAIT ??= []).push(pre.decode().catch(() => {}));
           } else if (print && st.kind === "original" && st.name && st.origStyle === "watercolour") {
             // Print: the watercolour drawn from the vector art at the print's own resolution (screens use
             // a finished 640px image), so big watercolour stickers on big prints stay sharp.
@@ -613,7 +629,7 @@ export default function MapView(props: Props) {
                 : st.kind === "sticker" && st.name
                   ? stickerSrc(st.name, st.art)
                   : st.src;
-            const finish = art && art.finish !== "none" ? art.finish : st.kind === "original" ? originalFinish(st.origStyle) : null;
+            const finish = art && art.finish !== "none" ? art.finish : null;
             if (finish) img.style.filter = `url(#${filterId(filterPrefix, finish)})`;
             img.draggable = false;
             img.alt = "";

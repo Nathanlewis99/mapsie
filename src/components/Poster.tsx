@@ -2,6 +2,7 @@
 import InsetMap from "./InsetMap";
 import dynamic from "next/dynamic";
 import { useId } from "react";
+import { VINTAGE_COLOURS } from "@/lib/originals";
 import StickerFilters from "./StickerFilters";
 import { DEFAULT_TEXT, type CompassStyle, type Design, type TextCase } from "@/lib/types";
 import { posterAspect } from "@/lib/products";
@@ -149,6 +150,8 @@ export default function Poster({ design, width, editable = false, print, selecte
       style={{ width, height, background: c.paper, ["--u" as string]: `${u}px`, ["--c-ink" as string]: c.ink, ["--c-paper" as string]: c.paper, ["--c-accent" as string]: c.accent }}
     >
       <StickerFilters prefix={filterPrefix} colors={c} />
+      {/* the vintage Originals styles, in their fixed colours (print applies them to the vector art) */}
+      {print && <StickerFilters prefix={`${filterPrefix}-vintage`} colors={VINTAGE_COLOURS} />}
       <div
         className="absolute overflow-hidden"
         style={{

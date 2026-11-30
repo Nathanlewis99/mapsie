@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import StickerFilters, { filterId } from "@/components/StickerFilters";
 import { FONTS, fontBold, fontCss } from "@/lib/fonts";
 import { ART_STYLES, getArtStyle, stickerSrc, type ArtStyleId } from "@/lib/stickers";
-import { PAINTED, PALETTE_NAMES, PALETTE_SWATCH, getOriginal, originalFinish, originalSrc, resolvePalette, type OriginalStyle } from "@/lib/originals";
+import { PALETTE_NAMES, PALETTE_SWATCH, STYLE_LABELS, getOriginal, originalFinish, originalSrc, resolvePalette, stylesFor, type OriginalStyle } from "@/lib/originals";
 import { PHOTO_BORDERS, PHOTO_BORDER_COLOURS, PHOTO_FILTERS, PHOTO_SHAPES, buildPhoto, photoLook, type PhotoBorder, type PhotoFilter, type PhotoShape } from "@/lib/photoStyle";
 import type { Design, Sticker, TextEffect } from "@/lib/types";
 
@@ -12,7 +12,6 @@ import type { Design, Sticker, TextEffect } from "@/lib/types";
  * sticker's "Edit" button; changes apply to the map as you make them.
  */
 const PREFIX = "edit";
-const STYLE_NAMES: Record<OriginalStyle, string> = { papercut: "Papercut", line: "Line", painted: "Painted", engraved: "Engraved", handcoloured: "Hand-coloured" };
 
 export default function StickerEditor({
   sticker: st,
@@ -84,7 +83,7 @@ export default function StickerEditor({
       </div>
     );
 
-  const origStyles: OriginalStyle[] = st.kind === "original" && st.name ? ["papercut", "line", "engraved", "handcoloured", ...(PAINTED.has(st.name) ? (["painted"] as OriginalStyle[]) : [])] : [];
+  const origStyles: OriginalStyle[] = st.kind === "original" && st.name ? stylesFor(st.name) : [];
   const style = st.origStyle ?? "papercut";
   const paletteBase = style === "handcoloured" ? "papercut" : style;
   const palettes = st.kind === "original" && st.name && (paletteBase === "papercut" || paletteBase === "line") ? [...(getOriginal(st.name)?.[paletteBase] ?? [])].sort((a, b) => Number(b === "natural") - Number(a === "natural")) : [];
@@ -139,13 +138,13 @@ export default function StickerEditor({
               {origStyles.map((s) => (
                 <button key={s} onClick={() => onChange({ origStyle: s, palette: "auto" })} className={`${chip(style === s)} flex flex-col items-center gap-1 !px-2`}>
                   {origImg(s, "auto", "w-16 h-16")}
-                  <span className="text-xs">{STYLE_NAMES[s]}</span>
+                  <span className="text-xs whitespace-nowrap">{STYLE_LABELS[s]}</span>
                 </button>
               ))}
             </div>
           </section>
         )}
-        {st.kind === "original" && st.name && style !== "painted" && style !== "engraved" && (
+        {st.kind === "original" && st.name && palettes.length > 0 && (
           <section className="space-y-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-ink/50">Colours</h3>
             <div className="flex gap-2 overflow-x-auto pb-1">

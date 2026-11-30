@@ -12,6 +12,8 @@ import {
   PAINTED,
   ORIGINAL_CATEGORIES,
   PALETTE_NAMES,
+  STYLE_LABELS,
+  stylesFor,
   PALETTE_SWATCH,
   matchedPalette,
   originalSrc,
@@ -1051,12 +1053,12 @@ function OriginalsPanel({ q }: { q: string }) {
         id="stickers-style"
         icon="🖌️"
         title="Sticker style & colours"
-        summary={`${{ papercut: "Papercut", line: "Line", painted: "Painted", engraved: "Engraved", handcoloured: "Hand-coloured" }[style]} · ${palette === "auto" ? `matching the ${presetName} map` : (PALETTE_NAMES[style] as Record<string, string>)[palette] ?? palette}`}
+        summary={`${STYLE_LABELS[style]}${Object.keys(PALETTE_NAMES[style]).length ? ` · ${palette === "auto" ? `matching the ${presetName} map` : (PALETTE_NAMES[style] as Record<string, string>)[palette] ?? palette}` : ""}`}
       >
       <div className="pt-1">
         <Label>Style</Label>
         <div className={`grid gap-2 ${PAINTED.size ? "grid-cols-3" : "grid-cols-2"}`}>
-          {((PAINTED.size ? ["papercut", "line", "painted", "engraved", "handcoloured"] : ["papercut", "line", "engraved", "handcoloured"]) as OriginalStyle[]).map((st) => (
+          {stylesFor(PAINTED.size ? undefined : "-").map((st) => (
             <button
               key={st}
               onClick={() => setOriginals({ style: st, palette: "auto" })}
@@ -1064,12 +1066,13 @@ function OriginalsPanel({ q }: { q: string }) {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={originalSrc(st === "painted" ? [...PAINTED][0] : "safari-giraffe", st, matchedPalette(preset, st))} alt="" className="w-12 h-12" style={originalFinish(st) ? { filter: `url(#${filterId(PANEL_FILTERS, originalFinish(st)!)})` } : undefined} />
-              <span className="font-extrabold text-sm">{{ papercut: "Papercut", line: "Line", painted: "Painted", engraved: "Engraved", handcoloured: "Hand-coloured" }[st]}</span>
+              <span className="font-extrabold text-sm">{STYLE_LABELS[st]}</span>
             </button>
           ))}
         </div>
       </div>
 
+      {Object.keys(PALETTE_NAMES[style]).length > 0 && (
       <div>
         <Label>Colours</Label>
         <div className="flex flex-wrap gap-2">
@@ -1091,6 +1094,7 @@ function OriginalsPanel({ q }: { q: string }) {
         </div>
         {placed > 0 && <p className="text-xs text-ink/50 mt-2">Applies to the {placed} Mapsie Original{placed > 1 ? "s" : ""} on your map too.</p>}
       </div>
+      )}
       </Section>
 
       <ExtrasRow />

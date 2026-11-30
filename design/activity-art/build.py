@@ -104,6 +104,9 @@ def export(mods: list[str]):
     # Papercut shadows as flat shapes, not SVG filters (iPhones draw filtered SVGs blurry).
     import subprocess
     subprocess.run([sys.executable, str(ROOT / "scripts" / "build" / "flatten-shadows.py"), str(dest)], check=True)
+    # The extra styles, made as files rather than browser filters (gold, neon, retro, die-cut, watercolour).
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "build" / "originals-styles.py"), str(dest)], check=True)
+    subprocess.run(["node", str(ROOT / "scripts" / "build" / "originals-watercolour.mjs"), str(dest)], check=True, cwd=ROOT)
     catalogue = [{"id": it["id"], "activity": it["activity"], "title": it["title"],
                   "label": ACTIVITIES[it["activity"]]["label"], "category": ACTIVITIES[it["activity"]]["category"],
                   "keywords": ACTIVITIES[it["activity"]].get("keywords", ""),

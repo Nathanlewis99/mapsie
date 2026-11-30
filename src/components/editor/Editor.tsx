@@ -26,7 +26,7 @@ import { reverseGeocode } from "@/lib/geo";
 import { FRAMES, itemPrice, MOUNTS, money, posterAspect, PRODUCTS, REGIONS } from "@/lib/products";
 import { FONTS, fontBold, fontCss } from "@/lib/fonts";
 import { ART_STYLES, stickerSrc, type ArtStyleId } from "@/lib/stickers";
-import { PAINTED, PALETTE_NAMES, getOriginal, type OriginalStyle } from "@/lib/originals";
+import { PALETTE_NAMES, STYLE_LABELS, getOriginal, stylesFor, type OriginalStyle } from "@/lib/originals";
 import { PHOTO_BORDERS, PHOTO_BORDER_COLOURS, PHOTO_FILTERS, PHOTO_SHAPES, photoLook, type PhotoBorder, type PhotoFilter, type PhotoShape } from "@/lib/photoStyle";
 import { normalizeDesign, type Design, type TextEffect } from "@/lib/types";
 import { TripPanel, StylePanel, StickersPanel, TextPanel, SizePanel } from "./Panels";
@@ -1299,10 +1299,11 @@ export default function Editor() {
                     onChange={(e) => store.updateSticker(sel.id, { origStyle: e.target.value as OriginalStyle, palette: "auto" })}
                     className="bg-white/10 rounded-full px-2 py-1 outline-none"
                   >
-                    <option value="papercut" className="text-ink">Papercut</option>
-                    <option value="line" className="text-ink">Line</option>
-                    {PAINTED.size > 0 && <option value="painted" className="text-ink">Painted</option>}
+                    {stylesFor(sel.name).map((s) => (
+                      <option key={s} value={s} className="text-ink">{STYLE_LABELS[s]}</option>
+                    ))}
                   </select>
+                  {Object.keys(PALETTE_NAMES[sel.origStyle ?? "papercut"]).length > 0 && (
                   <select
                     title="Colours"
                     value={sel.palette ?? "auto"}
@@ -1310,10 +1311,11 @@ export default function Editor() {
                     className="bg-white/10 rounded-full px-2 py-1 outline-none"
                   >
                     <option value="auto" className="text-ink">Match map</option>
-                    {(sel.origStyle === "painted" ? [] : (getOriginal(sel.name)?.[(sel.origStyle ?? "papercut") as "papercut" | "line"] ?? [])).map((p: string) => (
+                    {(getOriginal(sel.name)?.[(sel.origStyle === "handcoloured" ? "papercut" : sel.origStyle === "line" ? "line" : "papercut") as "papercut" | "line"] ?? []).map((p: string) => (
                       <option key={p} value={p} className="text-ink">{PALETTE_NAMES[sel.origStyle ?? "papercut"][p] ?? p}</option>
                     ))}
                   </select>
+                  )}
                   <span className="w-px h-5 bg-white/20 mx-1" />
                 </>
               )}

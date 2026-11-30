@@ -11,7 +11,27 @@ export const PAINTED = new Set<string>(paintedIds as string[]);
 //   /stickers/originals/<id>/papercut-<palette>.svg
 //   /stickers/originals/<id>/line-<colourway>.svg
 
-export type OriginalStyle = "papercut" | "line" | "painted" | "engraved" | "handcoloured";
+export type OriginalStyle = "papercut" | "line" | "painted" | "engraved" | "handcoloured" | "watercolour" | "retro" | "diecut" | "gold" | "neon";
+
+/** Styles made once into their own files (scripts/build/originals-styles.py, originals-watercolour.mjs): one look each, no palettes. */
+export const FIXED_STYLES: OriginalStyle[] = ["watercolour", "retro", "diecut", "gold", "neon"];
+export const STYLE_LABELS: Record<OriginalStyle, string> = {
+  papercut: "Papercut",
+  line: "Line",
+  watercolour: "Watercolour",
+  retro: "Retro print",
+  diecut: "Die-cut sticker",
+  gold: "Gold foil",
+  neon: "Neon",
+  engraved: "Engraved",
+  handcoloured: "Hand-coloured",
+  painted: "Painted",
+};
+/** The styles offered for a sticker, in picker order. */
+export const stylesFor = (id?: string): OriginalStyle[] => [
+  "papercut", "line", "watercolour", "retro", "diecut", "gold", "neon", "engraved", "handcoloured",
+  ...(!id || PAINTED.has(id) ? (["painted"] as OriginalStyle[]) : []),
+];
 
 /** Vintage versions are the line or papercut art with an engraving finish (see StickerFilters). */
 export const originalFinish = (style: OriginalStyle | undefined): "engraved" | "handcoloured" | null =>
@@ -38,6 +58,11 @@ export const ORIGINAL_CATEGORIES = [...new Set(ORIGINALS.map((o) => o.category))
 export const PALETTE_NAMES: Record<OriginalStyle, Record<string, string>> = {
   painted: {},
   engraved: {},
+  watercolour: {},
+  retro: {},
+  diecut: {},
+  gold: {},
+  neon: {},
   handcoloured: { natural: "Natural", golden: "Golden hour", coastal: "Coastal", meadow: "Meadow", blush: "Blush", dusk: "Dusk" },
   papercut: { natural: "Natural", golden: "Golden hour", coastal: "Coastal", meadow: "Meadow", blush: "Blush", dusk: "Dusk" },
   line: { classic: "Classic", forest: "Forest", ocean: "Ocean", night: "Night" },
@@ -95,6 +120,8 @@ export const getOriginal = (id: string) => ORIGINALS.find((o) => o.id === id);
 /** File for a concept; if the palette isn't available for it (it would clash), use the nearest one that is. */
 export function originalSrc(id: string, style: OriginalStyle, palette: string): string {
   if (style === "engraved") return originalSrc(id, "line", "classic");
+  if (style === "watercolour") return `/stickers/originals/${id}/watercolour.webp`;
+  if (FIXED_STYLES.includes(style)) return `/stickers/originals/${id}/${style}.svg`;
   if (style === "handcoloured") return originalSrc(id, "papercut", palette);
   if (style === "painted") {
     // Painted art is one natural-colour version; concepts not painted yet use papercut.
@@ -102,7 +129,7 @@ export function originalSrc(id: string, style: OriginalStyle, palette: string): 
     return originalSrc(id, "papercut", "golden");
   }
   const def = getOriginal(id);
-  const have = def ? def[style] : [];
+  const have = def ? def[style as "papercut" | "line"] : [];
   const fallbackOrder = style === "papercut" ? ["golden", "coastal", "meadow", "blush", "dusk"] : ["classic", "forest", "ocean", "night"];
   const dark = palette === "dusk" || palette === "night";
   const pick = have.includes(palette)

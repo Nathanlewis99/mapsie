@@ -94,6 +94,9 @@ def export(mods: list[str]):
         shutil.rmtree(dest)
     for it in items:
         shutil.copytree(OUT / it["id"], dest / it["id"])
+    # Papercut shadows as flat shapes, not SVG filters (iPhones draw filtered SVGs blurry).
+    import subprocess
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "build" / "flatten-shadows.py"), str(dest)], check=True)
     catalogue = [{"id": it["id"], "activity": it["activity"], "title": it["title"],
                   "label": ACTIVITIES[it["activity"]]["label"], "category": ACTIVITIES[it["activity"]]["category"],
                   "keywords": ACTIVITIES[it["activity"]].get("keywords", ""),

@@ -108,7 +108,8 @@ export function originalSrc(id: string, style: OriginalStyle, palette: string): 
     ? palette
     : // keep dark with dark, light with light
       fallbackOrder.find((p) => have.includes(p) && (p === "dusk" || p === "night") === dark) ?? have[0] ?? palette;
-  return `/stickers/originals/${id}/${style}-${pick}.svg`;
+  // ?v: papercut art changed (shadows as shapes, sharp on iPhones); browsers keep stickers a week.
+  return `/stickers/originals/${id}/${style}-${pick}.svg${style === "papercut" ? "?v=2" : ""}`;
 }
 
 /** Concepts matching a search, most relevant first (see lib/search.ts). */

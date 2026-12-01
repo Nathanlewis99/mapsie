@@ -7,5 +7,12 @@ export const metadata: Metadata = {
 };
 
 export default function CreateLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return (
+    <>
+      {/* Start connecting to the map tile server while the designer loads. */}
+      <link rel="preconnect" href="https://tiles.openfreemap.org" crossOrigin="anonymous" />
+      <link rel="dns-prefetch" href="https://tiles.openfreemap.org" />
+      {children}
+    </>
+  );
 }

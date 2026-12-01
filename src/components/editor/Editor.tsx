@@ -109,6 +109,12 @@ export default function Editor() {
   // Phones: after adding a sticker, lower the panel so they can see it and drag it into place.
   const stickerCount = useRef<number | null>(null);
   const [placing, setPlacing] = useState(false);
+  // Until the map has drawn (several seconds on a slow phone), an empty design shows a finished print.
+  const [mapDrawn, setMapDrawn] = useState(false);
+  const [waitPrint, setWaitPrint] = useState("/examples/route-66-600.webp");
+  useEffect(() => {
+    if (/vintage-heritage|style=heritage/.test(location.search)) setWaitPrint("/examples/heritage-edinburgh-600.webp");
+  }, []);
   // The "Where did you go?" card on an empty map, until they pick one of its options.
   const [startHidden, setStartHidden] = useState(false);
   const [fontMenu, setFontMenu] = useState(false);
@@ -120,6 +126,10 @@ export default function Editor() {
   // "Lock framing": the map stays put and the poster itself can be zoomed and panned,
   // so labels and stickers are easy to rearrange on a phone.
   const [locked, setLocked] = useState(false);
+  // The editor has started: remove the instant shell (app/create/EditorShell).
+  useEffect(() => {
+    document.documentElement.dataset.editorReady = "1";
+  }, []);
   // On touch screens, framing starts locked: scrolling and pinching shouldn't move the map by accident.
   useEffect(() => {
     if (window.matchMedia("(pointer: coarse)").matches) setLocked(true);
@@ -690,7 +700,7 @@ export default function Editor() {
     const w = window as unknown as { __MAPSIE_DRAWN?: boolean };
     const iv = setInterval(() => {
       const ms = Math.round(performance.now());
-      if (w.__MAPSIE_DRAWN) return clearInterval(iv), trackEach("map_ready", { ms });
+      if (w.__MAPSIE_DRAWN) return clearInterval(iv), setMapDrawn(true), trackEach("map_ready", { ms });
       if (ms > 30_000) return clearInterval(iv), trackEach("map_ready", { ms, stuck: true });
     }, 250);
     return () => clearInterval(iv);
@@ -1339,6 +1349,10 @@ export default function Editor() {
             </div>
           )}
 
+          {!mapDrawn && design.stops.length === 0 && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={waitPrint} alt="" aria-hidden className="absolute inset-0 m-auto max-h-[70%] max-w-[92%] w-auto h-auto object-contain rounded-xl shadow-xl opacity-90 pointer-events-none z-[5]" />
+          )}
           {design.stops.length === 0 && !startHidden && (
             <div className="absolute inset-x-3 top-1/2 -translate-y-1/2 z-10 mx-auto max-w-sm rounded-3xl bg-white/95 backdrop-blur p-5 shadow-2xl text-center">
               <div className="font-display text-xl sm:text-2xl font-extrabold">Where did you go?</div>

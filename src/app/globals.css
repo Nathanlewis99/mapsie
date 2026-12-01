@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 /* A phone held sideways: short and wide. The editor then lays out like a computer, map left, menu right. */
+/* The instant editor shell (app/create/EditorShell) goes once the editor has started. */
+html[data-editor-ready] #editor-shell { display: none; }
+
 @custom-variant land (@media (orientation: landscape) and (max-height: 520px));
 
 @theme inline {

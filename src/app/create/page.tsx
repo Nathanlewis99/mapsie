@@ -1,14 +1,11 @@
-"use client";
-import { Suspense } from "react";
-import dynamic from "next/dynamic";
-
-// The editor lives entirely in the browser (map + saved design in local storage).
-const Editor = dynamic(() => import("@/components/editor/Editor"), { ssr: false });
+import EditorShell from "./EditorShell";
+import EditorLoader from "./EditorLoader";
 
 export default function CreatePage() {
   return (
-    <Suspense>
-      <Editor />
-    </Suspense>
+    <>
+      <EditorShell />
+      <EditorLoader />
+    </>
   );
 }

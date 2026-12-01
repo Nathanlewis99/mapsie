@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
-import StickerFilters, { filterId } from "@/components/StickerFilters";
+import StickerFilters from "@/components/StickerFilters";
+import FxSticker from "@/components/FxSticker";
 import { FONTS, fontBold, fontCss } from "@/lib/fonts";
 import { ART_STYLES, getArtStyle, stickerSrc, type ArtStyleId } from "@/lib/stickers";
 import { PALETTE_NAMES, PALETTE_SWATCH, STYLE_LABELS, getOriginal, originalSrc, resolvePalette, stylesFor, type OriginalStyle } from "@/lib/originals";
@@ -46,13 +47,7 @@ export default function StickerEditor({
       />
     );
   };
-  const emojiImg = (art: ArtStyleId, cls: string) => {
-    const a = getArtStyle(art);
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={stickerSrc(st.name!, art)} alt="" className={cls} style={a.finish !== "none" ? { filter: `url(#${filterId(PREFIX, a.finish)})` } : undefined} />
-    );
-  };
+  const emojiImg = (art: ArtStyleId, cls: string) => <FxSticker name={st.name!} art={art} colors={c} className={cls} />;
 
   // Photos are built by the same code as on the map, so the preview matches.
   const photoBox = useRef<HTMLDivElement>(null);

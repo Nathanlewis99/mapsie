@@ -37,6 +37,7 @@ import { crowdedStickers, crowding, MIN_STOP_SCALE, readability, recommendedProd
 import { getProduct } from "@/lib/products";
 import { TEMPLATES } from "@/lib/templates";
 import AiTripBox from "./AiTripBox";
+import FxSticker from "@/components/FxSticker";
 import type { CompassStyle, ThemeColors, Layout, TravelMode, MarkerStyle, RouteStyle, TextStyle, TextCase, FontId } from "@/lib/types";
 
 export const Label = ({ children }: { children: React.ReactNode }) => (
@@ -792,6 +793,9 @@ export function StopsCheck({ crowdingOnly = false }: { crowdingOnly?: boolean })
 /** A sticker drawn in a given art style (uses the panel's own filter defs). */
 export function StickerThumb({ name, style, className = "" }: { name: string; style: ArtStyleId; className?: string }) {
   const art = getArtStyle(style);
+  const { design } = useEditor();
+  // Styled stickers as layers (sharp on iPhones); plain artwork as an image.
+  if (art.finish !== "none") return <FxSticker name={name} art={style} colors={design.theme.colors} className={`w-full h-full pointer-events-none ${className}`} />;
   return (
     <SafeImg
       src={stickerSrc(name, style)}

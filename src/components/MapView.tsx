@@ -13,6 +13,7 @@ import { getArtStyle, stickerSrc } from "@/lib/stickers";
 import { buildPhoto } from "@/lib/photoStyle";
 import { getOriginal, originalFinish, originalSrc, resolvePalette, vintageSource, vintageSvg } from "@/lib/originals";
 import { WATERCOLOUR_BASES, watercolourSvg } from "@/lib/watercolour";
+import { emojiLayers, layersHtml } from "@/lib/emojiFx";
 import { filterId } from "./StickerFilters";
 import { TINY_PIN } from "@/lib/legibility";
 
@@ -331,8 +332,9 @@ export default function MapView(props: Props) {
             });
           }
           const iconArt = getArtStyle(design.route.iconArt ?? "cartoon");
+          const iconFx = !print ? emojiLayers(leg.vehicle, iconArt.id, c) : null;
           const iconFilter = iconArt.finish !== "none" ? ` style="filter:url(#${filterId(filterPrefix, iconArt.finish)})"` : "";
-          node.innerHTML = `<img src="${stickerSrc(leg.vehicle, iconArt.id)}" alt=""${iconFilter} />`;
+          node.innerHTML = iconFx ? `<span style="display:block;width:64%;height:64%">${layersHtml(iconFx)}</span>` : `<img src="${stickerSrc(leg.vehicle, iconArt.id)}" alt=""${iconFilter} />`;
           const a = leg.line[0];
           const b = leg.line[leg.line.length - 1];
           // Shrink the icon on shorter legs so it doesn't crowd the stops; only hide it when the
@@ -456,6 +458,9 @@ export default function MapView(props: Props) {
       const svg = vintageSvg(m.name, m.origStyle!, `${filterPrefix}-vintage-${vintage}`, 100);
       if (svg) return `<div class="mapsie-stop-sticker">${svg.replace('width="100" height="100"', 'width="100%" height="100%"')}</div>`;
     }
+    // Screens: emoji styles as layers (sharp on iPhones); print keeps the live filters.
+    const fxl = !print && m.kind === "sticker" ? emojiLayers(m.name, m.art, design.theme.colors) : null;
+    if (fxl) return `<div class="mapsie-stop-sticker" style="${art?.blend && isLight(design.theme.colors.land) ? `mix-blend-mode:${art.blend};` : ""}">${layersHtml(fxl)}</div>`;
     const finish = art && art.finish !== "none" ? art.finish : null;
     const filter = finish ? `filter:url(#${filterId(filterPrefix, finish)});` : "";
     return `<img class="mapsie-stop-sticker" src="${src}" alt="" draggable="false" style="${filter}${art?.blend ? `mix-blend-mode:${art.blend};` : ""}">`;
@@ -619,6 +624,13 @@ export default function MapView(props: Props) {
             const pre = new Image();
             pre.src = base;
             (w.__MAPSIE_WAIT ??= []).push(pre.decode().catch(() => {}));
+          } else if (!print && st.kind === "sticker" && st.name && emojiLayers(st.name, st.art, design.theme.colors)) {
+            // Screens: a styled emoji sticker as layers, sharp on iPhones (print keeps the live filters).
+            node.style.width = `${px}px`;
+            node.style.height = `${px}px`;
+            inner = document.createElement("div");
+            inner.style.cssText = "width:100%;height:100%";
+            inner.innerHTML = layersHtml(emojiLayers(st.name, st.art, design.theme.colors)!);
           } else {
             node.style.width = `${px}px`;
             node.style.height = `${px}px`;

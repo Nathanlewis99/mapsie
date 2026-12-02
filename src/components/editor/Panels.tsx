@@ -38,6 +38,7 @@ import { getProduct } from "@/lib/products";
 import { TEMPLATES } from "@/lib/templates";
 import AiTripBox from "./AiTripBox";
 import FxSticker from "@/components/FxSticker";
+import OriginalArt from "@/components/OriginalArt";
 import type { CompassStyle, ThemeColors, Layout, TravelMode, MarkerStyle, RouteStyle, TextStyle, TextCase, FontId } from "@/lib/types";
 
 export const Label = ({ children }: { children: React.ReactNode }) => (
@@ -1034,7 +1035,7 @@ function OriginalsPanel({ q }: { q: string }) {
       className="rounded-2xl p-1.5 hover:scale-105 hover:-rotate-3 transition"
       style={{ background: style === "line" && resolved === "night" ? "#1F2A44" : "transparent" }}
     >
-      <SafeImg src={originalSrc(o.id, style, resolved)} className="w-full aspect-square pointer-events-none"  />
+      <OriginalArt id={o.id} style={style} palette={palette} presetId={preset} className="w-full aspect-square pointer-events-none" />
       <div className="text-[11px] font-bold text-ink/60 leading-tight mt-0.5 truncate">{o.title}</div>
     </button>
   );
@@ -1067,8 +1068,7 @@ function OriginalsPanel({ q }: { q: string }) {
               onClick={() => setOriginals({ style: st, palette: "auto" })}
               className={`rounded-2xl border-2 p-2 flex items-center gap-2 transition ${style === st ? "border-coral bg-white" : "border-transparent bg-white/60 hover:border-ink/15"}`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={originalSrc(st === "painted" ? [...PAINTED][0] : "safari-giraffe", st, matchedPalette(preset, st))} alt="" className="w-12 h-12"  />
+              <OriginalArt id={st === "painted" ? [...PAINTED][0] : "safari-giraffe"} style={st} palette="auto" presetId={preset} className="w-12 h-12" />
               <span className="font-extrabold text-sm">{STYLE_LABELS[st]}</span>
             </button>
           ))}

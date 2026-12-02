@@ -13,6 +13,7 @@ export interface FxLayer {
   src: string;
   color?: string; // set: paint this colour through src (a mask); unset: show src as a picture
   margin: boolean; // drawn in the 1.4x box (pre-rendered files); false: the sticker's own box
+  opacity?: string;
 }
 
 const fx = (finish: string, name: string, part?: string) => `/stickers/fx/${finish}/${name}${part ? `-${part}` : ""}.webp`;
@@ -56,6 +57,7 @@ export function emojiLayers(name: string, art: ArtStyleId | undefined, c: ThemeC
 /** CSS for one layer, inside a positioned box the size of the sticker. */
 export function layerStyle(l: FxLayer): Record<string, string> {
   const box: Record<string, string> = l.margin ? { position: "absolute", left: "-20%", top: "-20%", width: "140%", height: "140%" } : { position: "absolute", left: "0", top: "0", width: "100%", height: "100%" };
+  if (l.opacity) box.opacity = l.opacity;
   if (!l.color) return { ...box, backgroundImage: `url("${l.src}")`, backgroundSize: "100% 100%" };
   const m = `url("${l.src}")`;
   return { ...box, backgroundColor: l.color, WebkitMaskImage: m, maskImage: m, WebkitMaskSize: "100% 100%", maskSize: "100% 100%", WebkitMaskRepeat: "no-repeat", maskRepeat: "no-repeat" };

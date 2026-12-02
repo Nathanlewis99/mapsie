@@ -11,7 +11,7 @@ import { loadCountries, visitedCountries } from "@/lib/countries";
 import { fontBold, fontCss } from "@/lib/fonts";
 import { getArtStyle, stickerSrc } from "@/lib/stickers";
 import { buildPhoto } from "@/lib/photoStyle";
-import { getOriginal, originalFinish, originalSrc, resolvePalette, vintageSource, vintageSvg } from "@/lib/originals";
+import { getOriginal, originalFinish, originalLayers, originalSrc, resolvePalette, vintageSource, vintageSvg } from "@/lib/originals";
 import { WATERCOLOUR_BASES, watercolourSvg } from "@/lib/watercolour";
 import { emojiLayers, layersHtml } from "@/lib/emojiFx";
 import { filterId } from "./StickerFilters";
@@ -455,9 +455,11 @@ export default function MapView(props: Props) {
     const art = m.kind === "sticker" ? getArtStyle(m.art) : null;
     const vintage = print && m.kind === "original" ? originalFinish(m.origStyle) : null;
     if (vintage) {
-      const svg = vintageSvg(m.name, m.origStyle!, `${filterPrefix}-vintage-${vintage}`, 100);
+      const svg = vintageSvg(m.name, m.origStyle!, `${filterPrefix}-vintage-${vintage}`, 100, resolvePalette(m.palette ?? "auto", design.theme.presetId, m.origStyle!));
       if (svg) return `<div class="mapsie-stop-sticker">${svg.replace('width="100" height="100"', 'width="100%" height="100%"')}</div>`;
     }
+    if (!print && m.kind === "original" && m.origStyle === "handcoloured")
+      return `<div class="mapsie-stop-sticker">${layersHtml(originalLayers(m.name, "handcoloured", resolvePalette(m.palette ?? "auto", design.theme.presetId, "handcoloured"))!)}</div>`;
     // Screens: emoji styles as layers (sharp on iPhones); print keeps the live filters.
     const fxl = !print && m.kind === "sticker" ? emojiLayers(m.name, m.art, design.theme.colors) : null;
     if (fxl) return `<div class="mapsie-stop-sticker" style="${art?.blend && isLight(design.theme.colors.land) ? `mix-blend-mode:${art.blend};` : ""}">${layersHtml(fxl)}</div>`;
@@ -606,10 +608,11 @@ export default function MapView(props: Props) {
             node.style.width = `${px}px`;
             node.style.height = `${px}px`;
             inner = document.createElement("div");
-            inner.innerHTML = vintageSvg(st.name, st.origStyle!, `${filterPrefix}-vintage-${originalFinish(st.origStyle)}`, px) ?? "";
+            const pal = resolvePalette(st.palette ?? "auto", design.theme.presetId, st.origStyle!);
+            inner.innerHTML = vintageSvg(st.name, st.origStyle!, `${filterPrefix}-vintage-${originalFinish(st.origStyle)}`, px, pal) ?? "";
             const w = window as unknown as { __MAPSIE_WAIT?: Promise<unknown>[] };
             const pre = new Image();
-            pre.src = vintageSource(st.name, st.origStyle!) ?? "";
+            pre.src = vintageSource(st.name, st.origStyle!, pal) ?? "";
             (w.__MAPSIE_WAIT ??= []).push(pre.decode().catch(() => {}));
           } else if (print && st.kind === "original" && st.name && st.origStyle === "watercolour") {
             // Print: the watercolour drawn from the vector art at the print's own resolution (screens use
@@ -624,6 +627,13 @@ export default function MapView(props: Props) {
             const pre = new Image();
             pre.src = base;
             (w.__MAPSIE_WAIT ??= []).push(pre.decode().catch(() => {}));
+          } else if (!print && st.kind === "original" && st.name && st.origStyle === "handcoloured") {
+            // Screens: hand-coloured as layers in its colourway (sharp on iPhones).
+            node.style.width = `${px}px`;
+            node.style.height = `${px}px`;
+            inner = document.createElement("div");
+            inner.style.cssText = "width:100%;height:100%";
+            inner.innerHTML = layersHtml(originalLayers(st.name, "handcoloured", resolvePalette(st.palette ?? "auto", design.theme.presetId, "handcoloured"))!);
           } else if (!print && st.kind === "sticker" && st.name && emojiLayers(st.name, st.art, design.theme.colors)) {
             // Screens: a styled emoji sticker as layers, sharp on iPhones (print keeps the live filters).
             node.style.width = `${px}px`;

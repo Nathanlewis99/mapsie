@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import StickerFilters from "@/components/StickerFilters";
 import FxSticker from "@/components/FxSticker";
+import OriginalArt from "@/components/OriginalArt";
 import { FONTS, fontBold, fontCss } from "@/lib/fonts";
 import { ART_STYLES, getArtStyle, stickerSrc, type ArtStyleId } from "@/lib/stickers";
 import { PALETTE_NAMES, PALETTE_SWATCH, STYLE_LABELS, getOriginal, originalSrc, resolvePalette, stylesFor, type OriginalStyle } from "@/lib/originals";
@@ -37,16 +38,7 @@ export default function StickerEditor({
   const chip = (on: boolean) => `shrink-0 rounded-2xl border-2 px-3 py-2 text-sm font-extrabold transition ${on ? "border-coral bg-coral/10" : "border-ink/10 bg-white"}`;
 
   // What the sticker looks like, at a given style/palette/art (for the big preview and the choices).
-  const origImg = (style: OriginalStyle, palette: string, cls: string) => {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={originalSrc(st.name!, style, resolvePalette(palette, design.theme.presetId, style))}
-        alt=""
-        className={cls}
-      />
-    );
-  };
+  const origImg = (style: OriginalStyle, palette: string, cls: string) => <OriginalArt id={st.name!} style={style} palette={palette} presetId={design.theme.presetId} className={cls} />;
   const emojiImg = (art: ArtStyleId, cls: string) => <FxSticker name={st.name!} art={art} colors={c} className={cls} />;
 
   // Photos are built by the same code as on the map, so the preview matches.

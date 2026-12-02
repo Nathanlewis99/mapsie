@@ -11,6 +11,8 @@ export const PAINTED = new Set<string>(paintedIds as string[]);
 //   /stickers/originals/<id>/papercut-<palette>.svg
 //   /stickers/originals/<id>/line-<colourway>.svg
 
+import type { FxLayer } from "./emojiFx";
+
 export type OriginalStyle = "papercut" | "line" | "painted" | "engraved" | "handcoloured" | "watercolour" | "retro" | "diecut" | "gold" | "neon";
 
 /** Styles made once into their own files (scripts/build/originals-styles.py, originals-watercolour.mjs): one look each, no palettes. */
@@ -47,19 +49,31 @@ export const VINTAGE_COLOURS = { land: "#f2e8d0", water: "#d8ccad", park: "#ebe0
  * screen images) and scaled to the print size. Drawing the filter large keeps the engraving's hatch
  * lines; applied straight to a small image they're finer than a pixel and vanish.
  */
-export function vintageSvg(id: string, style: OriginalStyle, filterRef: string, px: number): string | null {
-  const src = vintageSource(id, style);
+export function vintageSvg(id: string, style: OriginalStyle, filterRef: string, px: number, palette = "natural"): string | null {
+  const src = vintageSource(id, style, palette);
   if (!src) return null;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 552 552" width="${px}" height="${px}" style="display:block;overflow:visible"><image href="${src}" width="512" height="512" filter="url(#${filterRef})"/></svg>`;
 }
 /** Print: the vector art a vintage style is drawn from (engraved: the line drawing; hand-coloured: natural papercut). */
-export function vintageSource(id: string, style: OriginalStyle): string | null {
+export function vintageSource(id: string, style: OriginalStyle, palette = "natural"): string | null {
   if (style === "engraved") return originalSrc(id, "line", "classic");
-  if (style === "handcoloured") {
-    const have = getOriginal(id)?.papercut ?? [];
-    return originalSrc(id, "papercut", ["natural", "golden", "coastal", "meadow", "blush", "dusk"].find((p) => have.includes(p)) ?? "golden");
-  }
+  if (style === "handcoloured") return originalSrc(id, "papercut", palette);
   return null;
+}
+
+/**
+ * Screens: Hand-coloured as layers, so it's sharp and follows the chosen colourway: cream paper in the
+ * sticker's shape, the papercut art in that colourway faded into it, and the pen work (a mask made by
+ * scripts/build/originals-vintage.tsx) in sepia ink on top. Other styles: null (a single image).
+ */
+export function originalLayers(id: string, style: OriginalStyle | undefined, palette: string): FxLayer[] | null {
+  if (style !== "handcoloured") return null;
+  const art = originalSrc(id, "papercut", palette);
+  return [
+    { src: art, color: VINTAGE_COLOURS.paper, margin: false },
+    { src: art, margin: false, opacity: "0.72" },
+    { src: `/stickers/originals/${id}/handcoloured-pen.webp`, color: VINTAGE_COLOURS.ink, margin: false, opacity: "0.85" },
+  ];
 }
 
 export interface OriginalDef {
@@ -88,7 +102,7 @@ export const PALETTE_NAMES: Record<OriginalStyle, Record<string, string>> = {
   diecut: {},
   gold: {},
   neon: {},
-  handcoloured: {},
+  handcoloured: { natural: "Natural", golden: "Golden hour", coastal: "Coastal", meadow: "Meadow", blush: "Blush", dusk: "Dusk" },
   papercut: { natural: "Natural", golden: "Golden hour", coastal: "Coastal", meadow: "Meadow", blush: "Blush", dusk: "Dusk" },
   line: { classic: "Classic", forest: "Forest", ocean: "Ocean", night: "Night" },
 };
@@ -144,8 +158,10 @@ export const getOriginal = (id: string) => ORIGINALS.find((o) => o.id === id);
 
 /** File for a concept; if the palette isn't available for it (it would clash), use the nearest one that is. */
 export function originalSrc(id: string, style: OriginalStyle, palette: string): string {
-  // Vintage styles: finished images for screens (made by scripts/build/originals-vintage.tsx).
-  if (style === "engraved" || style === "handcoloured") return `/stickers/originals/${id}/${style}.webp`;
+  // Engraved: a finished image for screens (made by scripts/build/originals-vintage.tsx).
+  if (style === "engraved") return `/stickers/originals/${id}/engraved.webp`;
+  // Hand-coloured is drawn from the papercut art in its colourway (see originalLayers); this is its base.
+  if (style === "handcoloured") return originalSrc(id, "papercut", palette);
   if (style === "watercolour") return `/stickers/originals/${id}/watercolour.webp`;
   if (FIXED_STYLES.includes(style)) return `/stickers/originals/${id}/${style}.svg`;
   if (style === "painted") {

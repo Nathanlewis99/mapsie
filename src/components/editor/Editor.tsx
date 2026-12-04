@@ -22,7 +22,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import FramedPoster, { frameWidth } from "@/components/FramedPoster";
 import WallPreview from "@/components/WallPreview";
 import FullScreenPreview from "@/components/editor/FullScreenPreview";
-import { useEditor } from "@/lib/store";
+import { newDesign, useEditor } from "@/lib/store";
 import { reverseGeocode } from "@/lib/geo";
 import { FRAMES, itemPrice, MOUNTS, money, posterAspect, PRODUCTS, REGIONS } from "@/lib/products";
 import { FONTS, fontBold, fontCss } from "@/lib/fonts";
@@ -32,6 +32,22 @@ import { PHOTO_BORDERS, PHOTO_BORDER_COLOURS, PHOTO_FILTERS, PHOTO_SHAPES, photo
 import { normalizeDesign, type Design, type TextEffect } from "@/lib/types";
 import { TripPanel, StylePanel, StickersPanel, TextPanel, SizePanel } from "./Panels";
 import { stopSource, track, trackEach, trackLeave } from "@/lib/track";
+
+// Ads that land on /create open on the finished map the ad showed (public/examples/designs/<id>.json),
+// with a "Make this yours" card, instead of an empty map. Also /create?example=<id>.
+const AD_EXAMPLES: Record<string, string> = {
+  "vintage-heritage": "heritage-edinburgh",
+  "vintage-antique": "antique-grand-tour",
+  "vintage-video": "antique-grand-tour",
+  "describe-your-trip": "southeast-asia",
+  "describe-your-trip-video": "southeast-asia",
+};
+const EXAMPLE_IDS = new Set(Object.values(AD_EXAMPLES));
+function adExample(params: URLSearchParams): string | null {
+  const e = params.get("example");
+  if (e && EXAMPLE_IDS.has(e)) return e;
+  return AD_EXAMPLES[params.get("utm_content") ?? ""] ?? null;
+}
 
 const TABS = [
   { id: "trip", label: "Trip", icon: "🧭" },
@@ -115,6 +131,7 @@ export default function Editor() {
   const [waitPrint, setWaitPrint] = useState("/examples/route-66-600.webp");
   useEffect(() => {
     if (/vintage-heritage|style=heritage/.test(location.search)) setWaitPrint("/examples/heritage-edinburgh-600.webp");
+    else if (/describe-your-trip|example=southeast-asia/.test(location.search)) setWaitPrint("/examples/southeast-asia-600.webp");
   }, []);
   // The "Where did you go?" card on an empty map, until they pick one of its options.
   const [startHidden, setStartHidden] = useState(false);
@@ -633,15 +650,53 @@ export default function Editor() {
     }, 4000);
     return () => clearTimeout(t);
   }, [draftKey, draftOn]);
+  // The ad's own finished map (see AD_EXAMPLES), shown until they make it theirs.
+  const [example, setExample] = useState<{ id: string; stops: string } | null>(null);
+  const loadExample = async (id: string) => {
+    try {
+      const r = await fetch(`/examples/designs/${id}.json`);
+      if (!r.ok) throw new Error();
+      const d = (await r.json()) as Design;
+      if (useEditor.getState().design.stops.length) return; // they started something meanwhile
+      stopSource.v = "example";
+      // The example in the default size and unframed, so the price they see is the usual "from" price.
+      const fresh = newDesign();
+      useEditor.getState().load(normalizeDesign({ ...d, productId: fresh.productId, frame: fresh.frame, mount: fresh.mount, format: fresh.format }));
+      setStartHidden(true);
+      setExample({ id, stops: d.stops.map((x) => x.name).join("|") });
+      track("example_shown", { id });
+    } catch {}
+  };
+  /** Keep the example's look, clear its trip, and start on theirs. */
+  const makeItYours = (how: "describe" | "search" | "keep") => {
+    track("example_action", { how, id: example?.id ?? "" });
+    setExample(null);
+    if (how === "keep") return;
+    try {
+      // A trip they describe keeps the example's look (see keepAdStyle).
+      sessionStorage.setItem("mapsie-style", useEditor.getState().design.theme.presetId);
+    } catch {}
+    const fresh = newDesign();
+    useEditor.getState().set({ stops: fresh.stops, stickers: fresh.stickers, title: fresh.title, subtitle: fresh.subtitle, visited: fresh.visited, view: { ...fresh.view, refWidth: useEditor.getState().design.view.refWidth } });
+    setTimeout(() => startWith(how), 80); // once the Trip panel has redrawn for an empty trip
+  };
+  // Once they change the example's stops, it's theirs: the card goes.
+  useEffect(() => {
+    if (example && design.stops.map((x) => x.name).join("|") !== example.stops) setExample(null);
+  }, [design.stops, example]);
+
   // Back with an empty map (and no link telling us what to open)? Bring back their map.
   const [prev, setPrev] = useState<Design | null>(null);
   useEffect(() => {
     const keys = ["saved", "product", "format", "partner", "template", "describe", "new", "d", "etsy"];
     if (keys.some((k) => params.get(k) !== null)) return;
     if (useEditor.getState().design.stops.length) return;
+    const ex = adExample(new URLSearchParams(params.toString()));
     fetch("/api/drafts")
       .then((r) => r.json())
+      .catch(() => ({ design: null }))
       .then((j: { design: Design | null }) => {
+        if (!j.design && ex) return loadExample(ex);
         if (!j.design || useEditor.getState().design.stops.length) return;
         stopSource.v = "restored";
         useEditor.getState().load(normalizeDesign(j.design));
@@ -681,6 +736,12 @@ export default function Editor() {
     if (!p) return;
     const t = setTimeout(() => {
       const ed = useEditor.getState();
+      if (adExample(new URLSearchParams(params.toString()))) {
+        try {
+          sessionStorage.setItem("mapsie-style", p.id); // the example already shows it; keep it for their own trip
+        } catch {}
+        return;
+      }
       if (ed.design.stops.length) return;
       ed.set(applyPreset(ed.design, p));
       // The Victorian style is modelled on British maps: open over Britain, as in the ad.
@@ -734,7 +795,7 @@ export default function Editor() {
     setSaveOpen(true);
     track("save_offer_shown", { stops: useEditor.getState().design.stops.length });
   };
-  const saveEligible = !etsy && !partnerMe && design.stops.length >= 1;
+  const saveEligible = !etsy && !partnerMe && !example && design.stops.length >= 1; // not for an untouched example
   useEffect(() => {
     if (!saveEligible || saveShown) return;
     if (design.stops.length >= 2) {
@@ -1365,6 +1426,17 @@ export default function Editor() {
                 <button className="rounded-full bg-coral px-5 py-3 font-extrabold text-white shadow-lg shadow-coral/30" onClick={() => startWith("describe")}>✨ Describe your trip</button>
                 <button className="rounded-full border-2 border-ink/15 px-5 py-2.5 font-extrabold" onClick={() => startWith("search")}>📍 Add your first stop</button>
                 <button className="text-sm font-bold text-ink/60 underline py-1" onClick={() => startWith("example")}>or start from an example trip</button>
+              </div>
+            </div>
+          )}
+          {example && design.stops.length > 0 && !sel && !selectedLabel && !selectedLeg && (
+            <div className="absolute inset-x-3 bottom-3 z-20 mx-auto max-w-sm rounded-3xl bg-white/95 backdrop-blur p-4 shadow-2xl text-center">
+              <button aria-label="Close" className="absolute right-3 top-2 text-ink/40 text-lg font-bold" onClick={() => makeItYours("keep")}>×</button>
+              <div className="font-display text-lg font-extrabold">This is an example. Make it yours!</div>
+              <p className="mt-0.5 text-xs text-ink/60">Keep this style and swap in your own trip. It takes about a minute.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button className="rounded-full bg-coral px-3 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-coral/30" onClick={() => makeItYours("describe")}>✨ Describe my trip</button>
+                <button className="rounded-full border-2 border-ink/15 px-3 py-2 text-sm font-extrabold" onClick={() => makeItYours("search")}>📍 Add my stops</button>
               </div>
             </div>
           )}

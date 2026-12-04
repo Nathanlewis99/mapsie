@@ -7,7 +7,7 @@ import Logo from "@/components/Logo";
  * Phones in Instagram's and Facebook's browsers often took 5+ seconds to show anything, and half of
  * those visitors left before the map appeared.
  */
-const pick = `(function(){try{var q=location.search;var i=document.getElementById("shell-print");if(i&&/vintage-heritage|style=heritage/.test(q)){i.src="/examples/heritage-edinburgh-600.webp";i.width=600;i.height=750;}}catch(e){}})();`;
+const pick = `(function(){try{var q=location.search;var i=document.getElementById("shell-print");if(i&&/vintage-heritage|style=heritage/.test(q)){i.src="/examples/heritage-edinburgh-600.webp";i.width=600;i.height=750;}else if(i&&/describe-your-trip|example=southeast-asia/.test(q)){i.src="/examples/southeast-asia-600.webp";}}catch(e){}})();`;
 
 export default function EditorShell() {
   return (
@@ -18,7 +18,7 @@ export default function EditorShell() {
       </header>
       <div className="relative flex-1 min-h-0 grid place-items-center bg-[radial-gradient(circle_at_30%_20%,#fff_0%,#f1e8da_70%)] overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img id="shell-print" src="/examples/route-66-600.webp" width={600} height={450} alt="A finished Mapsie travel map print" fetchPriority="high" className="max-h-[70%] max-w-[92%] w-auto h-auto object-contain rounded-xl shadow-xl opacity-90" />
+        <img id="shell-print" suppressHydrationWarning src="/examples/route-66-600.webp" width={600} height={450} alt="A finished Mapsie travel map print" fetchPriority="high" className="max-h-[70%] max-w-[92%] w-auto h-auto object-contain rounded-xl shadow-xl opacity-90" />
         <script dangerouslySetInnerHTML={{ __html: pick }} />
         <div className="absolute inset-x-3 bottom-6 mx-auto max-w-sm rounded-3xl bg-white/95 p-5 shadow-2xl text-center">
           <div className="font-display text-xl sm:text-2xl font-extrabold">Where did you go?</div>

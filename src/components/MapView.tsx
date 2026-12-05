@@ -1,5 +1,6 @@
 "use client";
 import { seaContourTiles } from "@/lib/seaDepth";
+import { stopDateText, tripStart } from "@/lib/dates";
 import { useEffect, useRef, useState } from "react";
 import maplibregl, { Map as MLMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -425,7 +426,8 @@ export default function MapView(props: Props) {
                 : style === "sticker" && s.marker
                   ? stopStickerHtml(s.marker)
                   : `<div class="mapsie-stop-icon">${markerSvg(style === "sticker" ? "pin" : style, c.accent, c.paper)}</div>`;
-          const date = design.markers.showDates && s.date ? `<small>${esc(s.date)}</small>` : "";
+          const dateText = design.markers.showDates ? stopDateText(s, design.markers.dateFormat, tripStart(design.stops)) : "";
+          const date = dateText ? `<small>${esc(dateText)}</small>` : "";
           const label = s.showLabel
             ? `<div class="mapsie-stop-label" style="color:${c.ink};background:${c.paper};font-family:${fontCss(labelFont)};font-weight:${fontBold(labelFont)};text-transform:${tx.labelCase === "upper" ? "uppercase" : tx.labelCase === "lower" ? "lowercase" : "none"};${tx.labelItalic ? "font-style:italic;" : ""}">${esc(s.name)}${date}</div>`
             : "";

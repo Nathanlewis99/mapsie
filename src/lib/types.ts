@@ -1,3 +1,4 @@
+import type { DateFormat } from "./dates";
 import type { ArtStyleId } from "./stickers";
 import type { OriginalStyle } from "./originals";
 
@@ -14,7 +15,11 @@ export interface Stop {
   lng: number;
   lat: number;
   showLabel: boolean;
-  date?: string; // free text, e.g. "12–18 March"
+  /** Old designs: dates typed as free text, e.g. "12–18 March" (shown as typed until dates are picked). */
+  date?: string;
+  /** Arrival and leaving dates, YYYY-MM-DD; written on the map in the design's date format. */
+  from?: string;
+  to?: string;
   // How they travelled TO this stop (ignored for the first stop).
   arriveBy?: TravelMode;
   /** The vehicle sticker drawn on the leg TO this stop, e.g. "steam-train" (default: the mode's own). */
@@ -152,7 +157,7 @@ export interface Design {
   view: { center: LngLat; zoom: number; bearing: number; refWidth: number };
   stops: Stop[];
   route: { show: boolean; style: RouteStyle; curved: boolean; width: number; modeIcons: boolean; /** Art style of the transport icons. */ iconArt?: ArtStyleId; /** Size of all the transport icons (1 = standard). */ iconSize?: number };
-  markers: { style: MarkerStyle; showDates: boolean; size: number; labelSize: number };
+  markers: { style: MarkerStyle; showDates: boolean; size: number; labelSize: number; /** How dates are written (default "short": 3–9 Mar). */ dateFormat?: DateFormat };
   visited: { show: boolean; opacity: number; /** Each country its own colour (default) rather than all in the route colour. */ multi?: boolean; /** The highlight's own colour (unset: the route colour). */ color?: string };
   stickers: Sticker[];
   text: TextStyle;
@@ -228,7 +233,7 @@ export function normalizeDesign(d: Partial<Design> & Pick<Design, "id">): Design
     glaze: "perspex",
     theme: x.theme && { ...x.theme, hypso: x.theme.hypso ?? false, physical: x.theme.physical ?? false, details: { ...NO_DETAILS, ...(x.theme.details ?? {}) } },
     route: { show: r.show ?? true, style: r.style ?? "auto", curved: r.curved ?? true, width: r.width ?? 0.45, modeIcons: r.modeIcons ?? true, iconArt: r.iconArt ?? "cartoon", ...(r.iconSize ? { iconSize: r.iconSize } : {}) },
-    markers: { style: m.style ?? "number", showDates: m.showDates ?? false, size: m.size ?? 1, labelSize: m.labelSize ?? 1 },
+    markers: { style: m.style ?? "number", showDates: m.showDates ?? false, size: m.size ?? 1, labelSize: m.labelSize ?? 1, ...(m.dateFormat ? { dateFormat: m.dateFormat } : {}) },
     visited: { show: v.show ?? false, opacity: v.opacity ?? 0.35, ...(v.multi !== undefined ? { multi: v.multi } : {}), ...(typeof v.color === "string" ? { color: v.color } : {}) },
     text: { ...DEFAULT_TEXT, ...(x.text ?? {}) },
     stickerStyle: x.stickerStyle ?? "cartoon",

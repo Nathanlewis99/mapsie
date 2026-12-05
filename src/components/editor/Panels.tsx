@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { DATE_FORMATS, stopDateText, tripStart, validTo, type DateFormat } from "@/lib/dates";
 import { useEditor } from "@/lib/store";
 import { searchPlaces, MODES, VEHICLES, vehicleFor, type PlaceResult } from "@/lib/geo";
 import { PRESETS, showSeaDepth, themeFromPreset } from "@/lib/themes";
@@ -26,7 +27,7 @@ import {
 } from "@/lib/originals";
 import { FONTS } from "@/lib/fonts";
 import { loadCountries, visitedCountries } from "@/lib/countries";
-import type { Design } from "@/lib/types";
+import type { Design, Stop } from "@/lib/types";
 import { merc, viewBox } from "@/lib/inset";
 import { getRegion, REGIONS } from "@/lib/products";
 import PrintOptionsPicker from "@/components/PrintOptionsPicker";
@@ -92,6 +93,43 @@ const onList = (items: [boolean | undefined, string][]) => {
 };
 
 /** On/off switch. `disabled` greys it out (with `hint` saying why) when another setting makes it irrelevant. */
+/** A stop's arrival and leaving dates, picked from a calendar (so they're always real dates). */
+function StopDates({ stop: s }: { stop: Stop }) {
+  const { design, updateStop, set } = useEditor();
+  const bad = !!(s.from && s.to && !validTo(s));
+  const preview = stopDateText(s, design.markers.dateFormat, tripStart(design.stops));
+  const change = (patch: Partial<Stop>) => {
+    // Picking a date replaces any old typed-in text, and switches dates on (the first time).
+    updateStop(s.id, { ...patch, date: undefined }, `date-${s.id}`);
+    if (!design.markers.showDates && (patch.from || s.from) && !design.stops.some((x) => stopDateText(x))) set({ markers: { ...design.markers, showDates: true } });
+  };
+  const box = "w-full min-w-0 rounded-xl border px-2 py-2 text-sm font-semibold outline-none focus:border-coral bg-white";
+  return (
+    <div className="space-y-1">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs font-bold text-ink/60">
+          Arrived
+          <input type="date" value={s.from ?? ""} max={s.to || undefined} onChange={(e) => change({ from: e.target.value || undefined })} className={`${box} border-ink/10`} />
+        </label>
+        <label className="text-xs font-bold text-ink/60">
+          Left <span className="font-semibold text-ink/40">(optional)</span>
+          <input type="date" value={s.to ?? ""} min={s.from || undefined} disabled={!s.from} onChange={(e) => change({ to: e.target.value || undefined })} className={`${box} ${bad ? "border-coral" : "border-ink/10"} disabled:opacity-40`} />
+        </label>
+      </div>
+      {bad && <p className="text-xs font-bold text-coral-dark">The leaving date is before the arrival date, so only the arrival date is shown.</p>}
+      {!s.from && s.date?.trim() && <p className="text-xs text-ink/50">Shown on the map as typed: “{s.date.trim()}”. Pick the dates above to choose how they&apos;re written.</p>}
+      {s.from && preview && (
+        <p className="text-xs text-ink/50">
+          On the map: <b className="text-ink/80">{preview}</b>
+          {!design.markers.showDates && " (dates are hidden: switch them on in Style → Stop markers)"}
+          {" · "}
+          <button className="underline font-bold" onClick={() => updateStop(s.id, { from: undefined, to: undefined }, `date-${s.id}`)}>Clear</button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Toggle({ on, onChange, label, disabled, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; hint?: string }) {
   return (
     <button
@@ -434,12 +472,7 @@ export function TripPanel({ pickMode, setPickMode }: { pickMode: boolean; setPic
                 </div>
                 {openStop === s.id && (
                   <div className="px-3 pb-3 space-y-1 border-t border-ink/5 pt-2">
-                    <input
-                      value={s.date ?? ""}
-                      onChange={(e) => updateStop(s.id, { date: e.target.value }, `date-${s.id}`)}
-                      placeholder="Dates, e.g. 3–9 March"
-                      className="w-full rounded-xl border border-ink/10 px-3 py-2 text-sm font-semibold outline-none focus:border-coral"
-                    />
+                    <StopDates stop={s} />
                     <Toggle on={s.showLabel} onChange={(v) => updateStop(s.id, { showLabel: v })} label="Show name on map" />
                   </div>
                 )}
@@ -515,7 +548,7 @@ export function StylePanel() {
   const { design, set, setTheme, setColors } = useEditor();
   const t = design.theme;
   const anyLabels = design.stops.some((x) => x.showLabel);
-  const anyDates = design.stops.some((x) => x.date?.trim());
+  const anyDates = design.stops.some((x) => stopDateText(x));
   // How many countries the highlight covers (to explain what it does on a one-country trip).
   const [visitedN, setVisitedN] = useState<number | null>(null);
   const stopsKey = design.stops.map((s) => `${s.lng},${s.lat}`).join(";");
@@ -610,6 +643,19 @@ export function StylePanel() {
             onChange={(v) => set({ markers: { ...design.markers, showDates: v } })}
             label="📅 Show dates under stop names"
           />
+          {design.markers.showDates && anyDates && (
+            <div className="pl-1 pb-2">
+              <div className="text-xs font-bold text-ink/60 mb-1">Write dates as</div>
+              <Chips<DateFormat>
+                value={design.markers.dateFormat ?? "short"}
+                options={DATE_FORMATS}
+                onChange={(v) => set({ markers: { ...design.markers, dateFormat: v } })}
+              />
+              {design.stops.some((x) => x.date?.trim() && !x.from) && (
+                <p className="text-xs text-ink/50 mt-1">Dates typed as text are shown as typed. Pick them with the calendar (Trip tab) to use this format.</p>
+              )}
+            </div>
+          )}
         </div>
         <Slider label="Marker size" min={0.25} max={2.2} step={0.05} value={design.markers.size} onChange={(v) => set({ markers: { ...design.markers, size: v } }, "marker-size")} />
         <Slider disabled={!anyLabels} label="Label size" min={0.25} max={2.5} step={0.05} value={design.markers.labelSize} onChange={(v) => set({ markers: { ...design.markers, labelSize: v } }, "label-size")} />

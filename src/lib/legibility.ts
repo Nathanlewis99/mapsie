@@ -1,5 +1,6 @@
 import type { Design, Stop } from "./types";
 import { PRODUCTS, getProduct, posterAspect } from "./products";
+import { stopDateText, tripStart } from "./dates";
 
 // Where stops land on the poster, whether they collide, and how big the
 // smallest text will be once printed. All poster measurements are in % of the
@@ -40,8 +41,9 @@ function labelBox(d: Design, s: Stop, x: number, y: number) {
   if (!s.showLabel) return null;
   const k = labelScale(d, s);
   const font = 2 * k;
-  const w = s.name.length * font * 0.56 + 2 * k; // text + padding
-  const h = font * 1.2 + 0.7 * k + (d.markers.showDates && s.date ? 1.6 * k : 0);
+  const dateText = d.markers.showDates ? stopDateText(s, d.markers.dateFormat, tripStart(d.stops)) : "";
+  const w = Math.max(s.name.length * font * 0.56, dateText.length * font * 0.4) + 2 * k; // text + padding
+  const h = font * 1.2 + 0.7 * k + (dateText ? 1.6 * k : 0);
   const [ox, oy] = s.labelOffset ?? [0, 0];
   const m = markerRadius(d, s);
   const left = x + m + 0.8 * markerScale(d, s) + ox;

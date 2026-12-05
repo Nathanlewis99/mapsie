@@ -29,6 +29,7 @@ import { FONTS } from "@/lib/fonts";
 import { loadCountries, visitedCountries } from "@/lib/countries";
 import type { Design, Stop } from "@/lib/types";
 import { merc, viewBox } from "@/lib/inset";
+import { insetLook } from "@/components/InsetMap";
 import { getRegion, REGIONS } from "@/lib/products";
 import PrintOptionsPicker from "@/components/PrintOptionsPicker";
 import { Compass } from "@/components/Poster";
@@ -65,6 +66,18 @@ export function Section({ id, icon, title, summary, defaultOpen = false, childre
     const v = readOpen()[id];
     if (typeof v === "boolean") setOpen(v);
   }, [id]);
+  const ref = useRef<HTMLDivElement>(null);
+  // Opened from elsewhere (e.g. tapping the overview map on the poster).
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== id) return;
+      setOpen(true);
+      setTimeout(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    };
+    window.addEventListener("mapsie-open-section", on);
+    window.addEventListener("mapsie-open-section-again", on);
+    return () => (window.removeEventListener("mapsie-open-section", on), window.removeEventListener("mapsie-open-section-again", on));
+  }, [id]);
   const toggle = () => {
     const next = !open;
     setOpen(next);
@@ -73,7 +86,7 @@ export function Section({ id, icon, title, summary, defaultOpen = false, childre
     } catch {}
   };
   return (
-    <div className={`rounded-2xl border bg-white/70 transition ${open ? "border-ink/10 shadow-sm" : "border-ink/5"}`}>
+    <div ref={ref} className={`rounded-2xl border bg-white/70 transition scroll-mt-2 ${open ? "border-ink/10 shadow-sm" : "border-ink/5"}`}>
       <button onClick={toggle} aria-expanded={open} className="w-full flex items-center gap-3 px-3 py-2.5 text-left">
         <span className="grid place-items-center w-8 h-8 rounded-xl bg-sand/80 text-base shrink-0" aria-hidden>{icon}</span>
         <span className="flex-1 min-w-0">
@@ -126,6 +139,49 @@ function StopDates({ stop: s }: { stop: Stop }) {
           <button className="underline font-bold" onClick={() => updateStop(s.id, { from: undefined, to: undefined }, `date-${s.id}`)}>Clear</button>
         </p>
       )}
+    </div>
+  );
+}
+
+/** The overview map's own look: a map style and/or its main colours. */
+function InsetStyle() {
+  const { design, setTheme } = useEditor();
+  const t = design.theme;
+  const own = t.details.insetColors ?? {};
+  const { c } = insetLook(design);
+  const setOwn = (patch: Partial<NonNullable<typeof own>>) => setTheme({ details: { ...t.details, insetColors: { ...own, ...patch } } });
+  const styles = [{ id: "", name: "Match the map" }, ...PRESETS.map((p) => ({ id: p.id, name: p.name }))];
+  return (
+    <div className="rounded-xl bg-sand/40 p-2 space-y-2">
+      <div className="text-xs font-bold text-ink/60">Overview style</div>
+      <div className="flex flex-wrap gap-1.5">
+        {styles.map((p) => {
+          const pc = p.id ? PRESETS.find((x) => x.id === p.id)!.colors : t.colors;
+          const on = (t.details.insetStyle ?? "") === p.id;
+          return (
+            <button
+              key={p.id || "match"}
+              onClick={() => setTheme({ details: { ...t.details, insetStyle: p.id || undefined, insetColors: undefined } })}
+              className={`flex items-center gap-1.5 rounded-full border-2 pl-1 pr-2.5 py-0.5 text-xs font-bold ${on ? "border-coral bg-white" : "border-ink/10"}`}
+            >
+              <span className="w-4 h-4 rounded-full border border-ink/10" style={{ background: `linear-gradient(135deg, ${pc.land} 50%, ${pc.water} 50%)` }} />
+              {p.name}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-ink/70">
+        {(["land", "water", "borders"] as const).map((k) => (
+          <label key={k} className="flex items-center gap-1.5">
+            <input type="color" value={c[k]} onChange={(e) => setOwn({ [k]: e.target.value })} className="w-7 h-7 rounded-md cursor-pointer border-0 p-0 bg-transparent" />
+            {{ land: "Land", water: "Sea", borders: "Borders" }[k]}
+          </label>
+        ))}
+        {Object.keys(own).length > 0 && (
+          <button onClick={() => setTheme({ details: { ...t.details, insetColors: undefined } })} className="underline text-coral-dark">Reset colours</button>
+        )}
+      </div>
+      <p className="text-xs text-ink/50">Tip: tap the overview on the map to come back here.</p>
     </div>
   );
 }
@@ -726,6 +782,7 @@ export function StylePanel() {
             </div>
             <Toggle on={!!t.details.insetLabels} onChange={(v) => setTheme({ details: { ...t.details, insetLabels: v } })} label="Country names" />
             <Toggle on={!!t.details.insetRegions} onChange={(v) => setTheme({ details: { ...t.details, insetRegions: v } })} label="States & provinces (lines and names)" />
+            <InsetStyle />
             <Slider label="Overview size" value={t.details.insetSize ?? 0.3} min={0.18} max={0.45} step={0.01} onChange={(v) => setTheme({ details: { ...t.details, insetSize: v } })} />
             <p className="text-xs text-ink/50">Shows the whole country with your route on it, and a box where the main map is. Great for a trip along one coast.</p>
           </div>

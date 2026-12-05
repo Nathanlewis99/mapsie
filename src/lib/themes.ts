@@ -200,7 +200,12 @@ const hide = (l: AnyLayer) => {
 };
 
 /** Sea depth is on by default for the styles that show relief. */
-export const showSeaDepth = (t: Theme) => t.seaDepth ?? t.relief;
+/** Sea depth lines: on with terrain unless set. Antique, watercolour and poster maps traditionally have
+ *  none, so on those they're only drawn when switched on. */
+export const showSeaDepth = (t: Theme) => {
+  const look = lookOf(t);
+  return look === "antique" || look === "watercolour" || look === "poster" ? t.seaDepth === true : (t.seaDepth ?? t.relief);
+};
 
 /** `seaTiles`: the sea-depth contour tile URL (from lib/seaDepth), when running in a browser. */
 export function buildStyle(base: StyleSpecification, theme: Theme, opts: { seaTiles?: string; origin?: string } = {}): StyleSpecification {
@@ -377,8 +382,9 @@ function restyle(look: Look, layer: AnyLayer, theme: Theme, sea: boolean): AnyLa
     } else if (look !== "poster") {
       out.push(like({ id: "mapsie-water-edge", paint: { "line-color": ink, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.4, 15, 1.1], "line-opacity": 0.8 } }));
     }
-    // Old hand-coloured maps show no sea depth; their sea is lined along the coast instead.
-    if (sea && (look === "engraved" || look === "touring")) out.push(...seaLayers(c.water, c.labels));
+    // (Off by default on antique, watercolour and poster maps: see showSeaDepth.) A poster's sea stays
+    // one flat colour, so it gets the lines without the deepening tint.
+    if (sea) out.push(...seaLayers(c.water, c.labels).filter((l) => look !== "poster" || l.id !== "mapsie-sea-tint"));
     // Land contours (in brown on touring maps, as on Bartholomew's).
     if (sea && (look === "engraved" || look === "touring")) {
       out.push({

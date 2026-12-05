@@ -756,6 +756,20 @@ export default function Editor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Tapping the overview map on the poster opens its settings in the Style tab.
+  useEffect(() => {
+    const on = (e: Event) => {
+      if (!String((e as CustomEvent<string>).detail).startsWith("style-")) return;
+      setTab("style");
+      setSheet((v) => (v === "peek" ? "half" : v));
+      track("inset_tap");
+      // The Style tab mounts its sections now: ask again once it's there.
+      setTimeout(() => window.dispatchEvent(new CustomEvent("mapsie-open-section-again", { detail: (e as CustomEvent<string>).detail })), 60);
+    };
+    window.addEventListener("mapsie-open-section", on);
+    return () => window.removeEventListener("mapsie-open-section", on);
+  }, []);
+
   // How long the map takes to appear (phones on slow connections), and whether it ever does.
   useEffect(() => {
     // Timed from when the page started loading (so it includes download time on slow phones).

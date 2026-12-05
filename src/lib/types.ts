@@ -121,6 +121,10 @@ export interface MapDetails {
   /** Overview extras: country names; state/province lines and their names. */
   insetLabels?: boolean;
   insetRegions?: boolean;
+  /** The overview's own look: one of the map styles (unset: the same as the main map). */
+  insetStyle?: string;
+  /** The overview's own colours, over its style. */
+  insetColors?: { land?: string; water?: string; borders?: string };
 }
 
 export type CompassStyle = "classic" | "nautical" | "minimal" | "vintage";

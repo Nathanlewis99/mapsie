@@ -9,6 +9,7 @@ import { fetchRoads, followsRoads, guessMode, legKey } from "./geo";
 import { guessRegion, type RegionId } from "./products";
 import { templateStops, type TripTemplate } from "./templates";
 import { suggestedStyleFor, stickerSrc, type ArtStyleId } from "./stickers";
+import { startOwnTrip } from "./adExamples";
 
 export function newDesign(): Design {
   return normalizeDesign({
@@ -77,7 +78,8 @@ interface EditorState {
   /** Open a design from the user's account. */
   loadSaved: (id: string, d: Design) => void;
   load: (d: Design) => void;
-  applyTemplate: (t: TripTemplate) => void;
+  /** Draw a ready-made or described trip. With keepLook, only the trip is swapped: the map's style stays. */
+  applyTemplate: (t: TripTemplate, keepLook?: boolean) => void;
   setRegion: (r: RegionId) => void;
   /** Change the default sticker style; optionally restyle every sticker already placed. */
   setStickerStyle: (style: ArtStyleId, applyToAll: boolean) => void;
@@ -105,6 +107,8 @@ export const useEditor = create<EditorState>()(
         });
       };
       const afterStopsChange = () => setTimeout(() => get().ensureRoads(), 0);
+      /** The stop (added by tapping the map) whose looked-up name becomes the map's title. */
+      let titleFollows: string | null = null;
 
       return {
         design: newDesign(),
@@ -145,12 +149,14 @@ export const useEditor = create<EditorState>()(
         addStops: (list) => {
           commit(
             (d) => {
-              const stops = [...d.stops];
+              // On an ad's example map, their first own place takes the example's trip off (see adExamples).
+              const base = startOwnTrip(d, list, newDesign());
+              const stops = [...base.stops];
               for (const st of list) {
                 const prev = stops[stops.length - 1];
                 stops.push({ ...st, id: nanoid(8), showLabel: true, arriveBy: prev ? guessMode(prev, st) : undefined });
               }
-              return { ...d, stops };
+              return { ...base, stops };
             },
             "edit",
             { fitRequest: get().fitRequest + 1 },
@@ -160,15 +166,21 @@ export const useEditor = create<EditorState>()(
         addStopAt: (lng, lat, name) => {
           const id = nanoid(8);
           commit((d) => {
-            const prev = d.stops[d.stops.length - 1];
+            const base = startOwnTrip(d, [{ name, lng, lat }], newDesign());
+            // A tapped place gets its real name a moment later: a title taken from it follows.
+            if (base !== d && base.title === name) titleFollows = id;
+            const prev = base.stops[base.stops.length - 1];
             const stop = { id, name, lng, lat, showLabel: true, arriveBy: prev ? guessMode(prev, { lng, lat }) : undefined };
-            return { ...d, stops: [...d.stops, stop] };
+            return { ...base, stops: [...base.stops, stop] };
           });
           afterStopsChange();
           return id;
         },
-        nameStopQuietly: (id, name) =>
-          set((s) => ({ design: { ...s.design, stops: s.design.stops.map((x) => (x.id === id ? { ...x, name } : x)) } })),
+        nameStopQuietly: (id, name) => {
+          const title = titleFollows === id;
+          if (title) titleFollows = null;
+          set((s) => ({ design: { ...s.design, ...(title ? { title: name } : {}), stops: s.design.stops.map((x) => (x.id === id ? { ...x, name } : x)) } }));
+        },
         updateStop: (id, patch, key) => {
           commit((d) => ({ ...d, stops: d.stops.map((x) => (x.id === id ? { ...x, ...patch } : x)) }), key);
           if ("lng" in patch || "arriveBy" in patch) afterStopsChange();
@@ -223,7 +235,7 @@ export const useEditor = create<EditorState>()(
         load: (d) => {
           commit(() => normalizeDesign({ ...d, id: nanoid(10) }), "edit", { selectedSticker: null, fitRequest: 0, savedId: null });
         },
-        applyTemplate: (t) => {
+        applyTemplate: (t, keepLook) => {
           const preset = PRESETS.find((p) => p.id === t.preset) ?? PRESETS[0];
           const stops = templateStops(t).map((s) => ({ ...s, id: nanoid(8) }));
           // Spread the template's stickers along the trip, alternating sides of the route.
@@ -241,7 +253,7 @@ export const useEditor = create<EditorState>()(
             return { id: nanoid(8), kind: "original", name, origStyle: "papercut", palette: "auto", src: "", lng: at.lng + side * span * 0.16, lat: at.lat + span * 0.05, size: 14, rotation: side * 5 };
           });
           commit(
-            (d) => ({ ...d, title: t.title, subtitle: t.subtitle, theme: themeFromPreset(preset), stops, stickers, stickerStyle: art }),
+            (d) => ({ ...d, title: t.title, subtitle: t.subtitle, stops, stickers, ...(keepLook ? {} : { theme: themeFromPreset(preset), stickerStyle: art }) }),
             "edit",
             { fitRequest: get().fitRequest + 1, selectedSticker: null, tidyPending: true },
           );

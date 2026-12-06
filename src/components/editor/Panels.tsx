@@ -8,6 +8,7 @@ import { ART_STYLES, PACKS, STICKERS, getArtStyle, searchStickers, stickerSrc, s
 import StickerFilters, { filterId } from "@/components/StickerFilters";
 import { applyPreset } from "@/lib/lookMatch";
 import { keepAdStyle } from "@/lib/adStyle";
+import { EXAMPLES, exampleOf } from "@/lib/adExamples";
 import {
   ORIGINALS,
   PAINTED,
@@ -328,6 +329,18 @@ export function TripPanel({ pickMode, setPickMode }: { pickMode: boolean; setPic
   const [pasting, setPasting] = useState<string | null>(null);
   const [openStop, setOpenStop] = useState<string | null>(null);
   const dragFrom = useRef<number | null>(null);
+  // Still an ad's example map (see adExamples): the panel asks for their own place or trip, which replaces it.
+  const exId = exampleOf(design);
+  const ex = exId ? EXAMPLES[exId] : null;
+  // "Describe a trip" on the example's card: open the box here and put the cursor in it.
+  useEffect(() => {
+    const on = () => {
+      setAiOpen(true);
+      setTimeout(() => document.getElementById("describe-trip")?.focus(), 60);
+    };
+    window.addEventListener("mapsie-describe", on);
+    return () => window.removeEventListener("mapsie-describe", on);
+  }, []);
 
   const runSearch = (query: string, full: boolean, signal?: AbortSignal) => {
     setSearchState("searching");
@@ -383,16 +396,34 @@ export function TripPanel({ pickMode, setPickMode }: { pickMode: boolean; setPic
 
   const routeOn = design.route.show;
   const hasFlights = design.stops.slice(1).some((x) => (x.arriveBy ?? "plane") === "plane");
+  // "Describe your trip": the box, or a link to it once there's a trip. On a city example the place box comes first.
+  const describeLast = ex?.kind === "city";
+  const describe =
+    design.stops.length === 0 || aiOpen || ex?.kind === "trip" ? (
+      <AiTripBox
+        onTrip={(t, reply) => {
+          // On an ad's example, the described trip takes the example's place; if the ad was about the style, that stays.
+          const from = exampleOf(useEditor.getState().design);
+          const keepLook = !!from && EXAMPLES[from].keepStyle;
+          stopSource.v = "ai";
+          applyTemplate(t, keepLook);
+          if (!keepLook) keepAdStyle();
+          setAiOpen(false);
+          setAiReply(reply);
+        }}
+        replacing={design.stops.length > 0 && !ex}
+      />
+    ) : (
+      <div className="space-y-1">
+        {aiReply && <div className="rounded-2xl bg-sea/10 px-3 py-2 text-xs text-ink/80">✨ {aiReply}</div>}
+        <button onClick={() => (setAiOpen(true), setAiReply(""))} className="text-xs font-extrabold text-coral-dark">
+          {ex ? "✨ Or describe a whole trip, and we'll draw it in this style" : "✨ Start again by describing your trip"}
+        </button>
+      </div>
+    );
   return (
     <div className="space-y-5">
-      {design.stops.length === 0 || aiOpen ? (
-        <AiTripBox onTrip={(t, reply) => ((stopSource.v = "ai"), applyTemplate(t), keepAdStyle(), setAiOpen(false), setAiReply(reply))} replacing={design.stops.length > 0} />
-      ) : (
-        <div className="space-y-1">
-          {aiReply && <div className="rounded-2xl bg-sea/10 px-3 py-2 text-xs text-ink/80">✨ {aiReply}</div>}
-          <button onClick={() => (setAiOpen(true), setAiReply(""))} className="text-xs font-extrabold text-coral-dark">✨ Start again by describing your trip</button>
-        </div>
-      )}
+      {!describeLast && describe}
       {design.stops.length === 0 && (
         <div>
           <Label>Or use a template</Label>
@@ -409,7 +440,7 @@ export function TripPanel({ pickMode, setPickMode }: { pickMode: boolean; setPic
       )}
 
       <div>
-        <Label>Add a stop</Label>
+        <Label>{ex?.kind === "city" ? "Your city, town or village" : ex ? "Add your first stop" : "Add a stop"}</Label>
         <div className="relative">
           <input
             value={q}
@@ -424,7 +455,7 @@ export function TripPanel({ pickMode, setPickMode }: { pickMode: boolean; setPic
               if (e.key === "Escape") setQ("");
             }}
             id="stop-search"
-            placeholder="Search a place, or paste coordinates"
+            placeholder={ex?.kind === "city" ? "Type it here, e.g. Manchester" : "Search a place, or paste coordinates"}
             className="w-full rounded-2xl border-2 border-ink/10 bg-white px-4 py-3 font-semibold outline-none focus:border-coral"
           />
           {searchState === "searching" && (
@@ -485,14 +516,21 @@ export function TripPanel({ pickMode, setPickMode }: { pickMode: boolean; setPic
         )}
       </div>
 
+      {describeLast && describe}
+
       <div>
         <div className="flex items-center justify-between">
-          <Label>Your journey ({design.stops.length})</Label>
+          <Label>{ex ? "The example's stops" : `Your journey (${design.stops.length})`}</Label>
           {design.stops.length > 0 && (
             <button onClick={requestFit} className="text-xs font-bold text-coral mb-2">Fit map to trip</button>
           )}
         </div>
         {roadsLoading > 0 && <div className="text-xs font-bold text-sea mb-2 animate-pulse">🚗 Finding the roads…</div>}
+        {ex && (
+          <p className="mb-2 rounded-2xl bg-sand/70 px-3 py-2 text-xs text-ink/70">
+            These belong to our example. Add {ex.kind === "city" ? "your own place" : "your first stop"} above and they&apos;re swapped for yours: the style stays.
+          </p>
+        )}
         <ol>
           {design.stops.map((s, i) => (
             <li key={s.id}>

@@ -32,22 +32,7 @@ import { PHOTO_BORDERS, PHOTO_BORDER_COLOURS, PHOTO_FILTERS, PHOTO_SHAPES, photo
 import { normalizeDesign, type Design, type TextEffect } from "@/lib/types";
 import { TripPanel, StylePanel, StickersPanel, TextPanel, SizePanel } from "./Panels";
 import { stopSource, track, trackEach, trackLeave } from "@/lib/track";
-
-// Ads that land on /create open on the finished map the ad showed (public/examples/designs/<id>.json),
-// with a "Make this yours" card, instead of an empty map. Also /create?example=<id>.
-const AD_EXAMPLES: Record<string, string> = {
-  "vintage-heritage": "heritage-edinburgh",
-  "vintage-antique": "antique-grand-tour",
-  "vintage-video": "antique-grand-tour",
-  "describe-your-trip": "southeast-asia",
-  "describe-your-trip-video": "southeast-asia",
-};
-const EXAMPLE_IDS = new Set(Object.values(AD_EXAMPLES));
-function adExample(params: URLSearchParams): string | null {
-  const e = params.get("example");
-  if (e && EXAMPLE_IDS.has(e)) return e;
-  return AD_EXAMPLES[params.get("utm_content") ?? ""] ?? null;
-}
+import { EXAMPLES, adExample, exampleOf } from "@/lib/adExamples";
 
 const TABS = [
   { id: "trip", label: "Trip", icon: "🧭" },
@@ -86,7 +71,8 @@ let keptAt = 0;
 function keepPrevious() {
   const d = useEditor.getState().design;
   // Once per link: the link handler can run twice, and the second time the new map is already in.
-  if (!d.stops.length || Date.now() - keptAt < 5000) return;
+  // (An ad's example that they never changed isn't theirs to keep.)
+  if (!d.stops.length || exampleOf(d) || Date.now() - keptAt < 5000) return;
   keptAt = Date.now();
   try {
     localStorage.setItem(PREV, JSON.stringify(d));
@@ -112,6 +98,9 @@ export default function Editor() {
   const store = useEditor();
   const { design, selectedSticker, selectedLabel, fitRequest, region, past, future, savedId, dirty, roadsLoading } = store;
   const labelStop = design.stops.find((s) => s.id === selectedLabel);
+  // Still an ad's example map (see adExamples)? Then it isn't theirs yet.
+  const exId = exampleOf(design);
+  const ex = exId ? EXAMPLES[exId] : null;
   const [me, setMe] = useState<{ user: { email: string; name: string | null; picture: string | null } | null; googleEnabled: boolean } | null>(null);
   const [tab, setTab] = useState<Tab>("trip");
   // On phones the editing panel is a sheet: drag or tap its handle for more (or less) room.
@@ -519,22 +508,38 @@ export default function Editor() {
   }, [tab]);
 
   // Funnel analytics (anonymous): opened the editor, added a stop, made it their own.
-  const firstLook = useRef<string | null>(null);
+  const firstLook = useRef<{ key: string; map: string } | null>(null);
   const stopCount = useRef<number | null>(null);
+  const wasExample = useRef<string | null>(null);
   useEffect(() => {
     track("editor_open");
     adEvent({ name: "view_design" });
   }, []);
   useEffect(() => {
-    if (stopCount.current !== null && design.stops.length > stopCount.current) track("stop_added", { source: stopSource.v });
+    const was = wasExample.current;
+    wasExample.current = exId;
+    const n = design.stops.length;
+    const grew = stopCount.current !== null && n > stopCount.current;
+    // The example became their own map: their place or trip took its stops' place, or they changed its trip.
+    const own = !!was && !exId && n > 0;
+    const swapped = own && design.stops.every((x) => !/^s\d+$/.test(x.id));
+    if ((grew && !exId) || swapped) track("stop_added", { source: stopSource.v });
+    if (own) track("example_own", { id: was!, how: swapped ? stopSource.v : "edited", stops: n });
+    // On a phone, put the keyboard away: this is the moment to see their own map.
+    if (swapped && window.innerWidth < 768) (document.activeElement as HTMLElement | null)?.blur?.();
+    if (exId && !was) track("example_shown", { id: exId });
     stopSource.v = "manual";
-    stopCount.current = design.stops.length;
-  }, [design.stops.length]);
+    stopCount.current = n;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [design.stops.length, exId]);
   const lookKey = JSON.stringify([design.theme, design.text, design.title, design.subtitle, design.stickers.length, design.markers, design.font]);
   useEffect(() => {
-    if (firstLook.current !== null && firstLook.current !== lookKey) track("customised");
-    firstLook.current = lookKey;
-  }, [lookKey]);
+    // An example arriving, or its trip being swapped for theirs, changes the look without them choosing to.
+    const map = exId ?? "own";
+    const from = firstLook.current;
+    if (from && from.map === map && from.key !== lookKey) track("customised");
+    firstLook.current = { key: lookKey, map };
+  }, [lookKey, exId]);
   useEffect(() => {
     if (wall) track("wall_preview");
   }, [wall]);
@@ -620,7 +625,16 @@ export default function Editor() {
     if (window.matchMedia("(pointer: coarse)").matches) setTimeout(() => setLocked(true), 1200);
   };
 
+  // Ordering the ad's example itself: check that's what they mean.
+  const [exWarn, setExWarn] = useState(false);
   const order = async (force?: boolean) => {
+    // Still the ad's example? Offer to put their own place on it before they buy someone else's map.
+    if (force !== true && exId && !partnerMe) {
+      track("example_order", { id: exId });
+      setExWarn(true);
+      return;
+    }
+    setExWarn(false);
     // Don't let anyone order a print with part of their trip cut off without knowing.
     if (force !== true && offFrame.length && design.stops.length) {
       setOffWarn(true);
@@ -641,7 +655,7 @@ export default function Editor() {
   // Keep a copy of the map on our side (under a cookie, no sign-up) as they work, so it's there when
   // they come back even if the browser has cleared its storage. Not for Etsy or partner sessions.
   const draftKey = JSON.stringify(design);
-  const draftOn = !etsy && !partnerMe && design.stops.length > 0;
+  const draftOn = !etsy && !partnerMe && design.stops.length > 0 && !exId; // an untouched example isn't their map
   useEffect(() => {
     if (!draftOn) return;
     const t = setTimeout(() => {
@@ -650,54 +664,67 @@ export default function Editor() {
     }, 4000);
     return () => clearTimeout(t);
   }, [draftKey, draftOn]);
-  // The ad's own finished map (see AD_EXAMPLES), shown until they make it theirs.
-  const [example, setExample] = useState<{ id: string; stops: string } | null>(null);
+  // The ad's own finished map (see adExamples), shown until they put their own place or trip on it.
+  const [cardHidden, setCardHidden] = useState(false);
   const loadExample = async (id: string) => {
     try {
       const r = await fetch(`/examples/designs/${id}.json`);
       if (!r.ok) throw new Error();
       const d = (await r.json()) as Design;
-      if (useEditor.getState().design.stops.length) return; // they started something meanwhile
-      stopSource.v = "example";
+      const cur = useEditor.getState().design;
+      if (cur.stops.length && !exampleOf(cur)) return; // they started something meanwhile
       // The example in the default size and unframed, so the price they see is the usual "from" price.
       const fresh = newDesign();
       useEditor.getState().load(normalizeDesign({ ...d, productId: fresh.productId, frame: fresh.frame, mount: fresh.mount, format: fresh.format }));
       setStartHidden(true);
-      setExample({ id, stops: d.stops.map((x) => x.name).join("|") });
-      track("example_shown", { id });
+      setCardHidden(false);
     } catch {}
   };
-  /** Keep the example's look, clear its trip, and start on theirs. */
+  /**
+   * From the example's card: straight to the box for their own place or trip. The example stays on
+   * screen until that arrives (their place then takes its stops' place), so they never face a blank map.
+   */
   const makeItYours = (how: "describe" | "search" | "keep") => {
-    track("example_action", { how, id: example?.id ?? "" });
-    setExample(null);
+    track("example_action", { how, id: exId ?? "" });
+    setCardHidden(true);
+    setExWarn(false);
     if (how === "keep") return;
-    try {
-      // A trip they describe keeps the example's look (see keepAdStyle).
-      sessionStorage.setItem("mapsie-style", useEditor.getState().design.theme.presetId);
-    } catch {}
-    const fresh = newDesign();
-    useEditor.getState().set({ stops: fresh.stops, stickers: fresh.stickers, title: fresh.title, subtitle: fresh.subtitle, visited: fresh.visited, view: { ...fresh.view, refWidth: useEditor.getState().design.view.refWidth } });
-    setTimeout(() => startWith(how), 80); // once the Trip panel has redrawn for an empty trip
+    setTab("trip");
+    if (sheet === "peek") setSheet("half"); // on a phone: room for the box and the keyboard
+    const box = () => document.getElementById(how === "describe" ? "describe-trip" : "stop-search") as HTMLElement | null;
+    box()?.focus({ preventScroll: true }); // now, within their tap: phones only bring the keyboard up then
+    if (how === "describe") window.dispatchEvent(new CustomEvent("mapsie-describe")); // the Trip panel opens the box
+    setTimeout(() => {
+      const el = box() ?? document.getElementById("stop-search");
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (document.activeElement !== el) el?.focus();
+    }, 150);
   };
-  // Once they change the example's stops, it's theirs: the card goes.
-  useEffect(() => {
-    if (example && design.stops.map((x) => x.name).join("|") !== example.stops) setExample(null);
-  }, [design.stops, example]);
-
   // Back with an empty map (and no link telling us what to open)? Bring back their map.
   const [prev, setPrev] = useState<Design | null>(null);
   useEffect(() => {
     const keys = ["saved", "product", "format", "partner", "template", "describe", "new", "d", "etsy"];
     if (keys.some((k) => params.get(k) !== null)) return;
-    if (useEditor.getState().design.stops.length) return;
-    const ex = adExample(new URLSearchParams(params.toString()));
+    const asked = adExample(new URLSearchParams(params.toString()));
+    const here = useEditor.getState().design;
+    const hereEx = exampleOf(here);
+    if (here.stops.length && !hereEx) return; // their own map is here already
+    if (hereEx) {
+      // An example from an earlier visit that they never changed: show the one this ad was about.
+      if (asked && asked !== hereEx) loadExample(asked);
+      return;
+    }
     fetch("/api/drafts")
       .then((r) => r.json())
       .catch(() => ({ design: null }))
       .then((j: { design: Design | null }) => {
-        if (!j.design && ex) return loadExample(ex);
-        if (!j.design || useEditor.getState().design.stops.length) return;
+        // (For a few days untouched examples were kept as drafts: those aren't their map either.)
+        const draftEx = exampleOf(j.design);
+        if (!j.design || draftEx) {
+          const id = asked ?? draftEx;
+          return id ? loadExample(id) : undefined;
+        }
+        if (useEditor.getState().design.stops.length) return;
         stopSource.v = "restored";
         useEditor.getState().load(normalizeDesign(j.design));
         trackEach("restored", { from: "server", stops: j.design.stops.length });
@@ -809,7 +836,7 @@ export default function Editor() {
     setSaveOpen(true);
     track("save_offer_shown", { stops: useEditor.getState().design.stops.length });
   };
-  const saveEligible = !etsy && !partnerMe && !example && design.stops.length >= 1; // not for an untouched example
+  const saveEligible = !etsy && !partnerMe && !exId && design.stops.length >= 1; // not for an untouched example
   useEffect(() => {
     if (!saveEligible || saveShown) return;
     if (design.stops.length >= 2) {
@@ -822,7 +849,7 @@ export default function Editor() {
   }, [saveEligible, saveShown, design.stops.length >= 2]);
   // Why people leave: what they'd done when the tab closed or went to the background.
   const leaveRef = useRef<Record<string, string | number | boolean>>({});
-  leaveRef.current = { page: "editor", loadSec: Math.round(performance.now() / 1000), drawn: !!(typeof window !== "undefined" && (window as unknown as { __MAPSIE_DRAWN?: boolean }).__MAPSIE_DRAWN), stops: design.stops.length, stickers: design.stickers.length, tab, saveShown, offer: !!offer, ordering: busy === "order" };
+  leaveRef.current = { page: "editor", loadSec: Math.round(performance.now() / 1000), drawn: !!(typeof window !== "undefined" && (window as unknown as { __MAPSIE_DRAWN?: boolean }).__MAPSIE_DRAWN), stops: design.stops.length, stickers: design.stickers.length, tab, saveShown, offer: !!offer, ordering: busy === "order", example: exId ?? "" };
   useEffect(() => trackLeave("leave", () => leaveRef.current), []);
 
   // The exit poll: once ever, to people who've added a stop but gone quiet for a minute (or, on a
@@ -830,7 +857,7 @@ export default function Editor() {
   const [poll, setPoll] = useState(false);
   const pollBlocked = useRef(false);
   pollBlocked.current = saveOpen || emailOpen || wall || busy === "order";
-  const pollArmed = design.stops.length > 0 && !etsy && !partnerMe;
+  const pollArmed = design.stops.length > 0 && !exId && !etsy && !partnerMe;
   useEffect(() => {
     if (!pollArmed) return;
     let seen = false;
@@ -1107,7 +1134,8 @@ export default function Editor() {
               ＋ Add another sticker
             </button>
           )}
-          <div className="absolute right-3 bottom-3 z-20 flex flex-col items-end gap-2">
+          {/* (The example's card sits here until they've answered it.) */}
+          <div className={`absolute right-3 bottom-3 z-20 flex flex-col items-end gap-2 ${ex && !cardHidden ? "hidden" : ""}`}>
             {locked && design.stops.length > 0 && (
               <div className="flex flex-col rounded-2xl bg-white shadow-lg overflow-hidden text-lg font-extrabold">
                 <button title="Zoom in" aria-label="Zoom in" className="w-10 h-10 hover:bg-ink/5" onClick={() => setZoom((z) => ({ k: Math.min(5, z.k * 1.4), x: z.x * 1.4, y: z.y * 1.4 }))}>+</button>
@@ -1443,14 +1471,37 @@ export default function Editor() {
               </div>
             </div>
           )}
-          {example && design.stops.length > 0 && !sel && !selectedLabel && !selectedLeg && (
+          {ex && !cardHidden && !exWarn && !sel && !selectedLabel && !selectedLeg && (
             <div className="absolute inset-x-3 bottom-3 z-20 mx-auto max-w-sm rounded-3xl bg-white/95 backdrop-blur p-4 shadow-2xl text-center">
-              <button aria-label="Close" className="absolute right-3 top-2 text-ink/40 text-lg font-bold" onClick={() => makeItYours("keep")}>×</button>
-              <div className="font-display text-lg font-extrabold">This is an example. Make it yours!</div>
-              <p className="mt-0.5 text-xs text-ink/60">Keep this style and swap in your own trip. It takes about a minute.</p>
+              <button aria-label="Hide this card" className="absolute right-1 top-1 grid h-9 w-9 place-items-center text-lg font-bold text-ink/40" onClick={() => makeItYours("keep")}>×</button>
+              <div className="font-display text-lg font-extrabold">{ex.kind === "city" ? "See your own city like this" : "Make this map yours"}</div>
+              <p className="mt-0.5 text-xs text-ink/60">
+                {ex.kind === "city"
+                  ? `This one is our example, ${ex.shows}. Type your city, town or village and we'll redraw it.`
+                  : `This one is our example, ${ex.shows}. Swap in your own trip${ex.keepStyle ? " and keep the style" : ""}: it takes about a minute.`}
+              </p>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <button className="rounded-full bg-coral px-3 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-coral/30" onClick={() => makeItYours("describe")}>✨ Describe my trip</button>
-                <button className="rounded-full border-2 border-ink/15 px-3 py-2 text-sm font-extrabold" onClick={() => makeItYours("search")}>📍 Add my stops</button>
+                <button className="rounded-full bg-coral px-3 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-coral/30" onClick={() => makeItYours(ex.kind === "city" ? "search" : "describe")}>
+                  {ex.kind === "city" ? "📍 Type my city" : "✨ Describe my trip"}
+                </button>
+                <button className="rounded-full border-2 border-ink/15 px-3 py-2 text-sm font-extrabold" onClick={() => makeItYours(ex.kind === "city" ? "describe" : "search")}>
+                  {ex.kind === "city" ? "✨ Describe a trip" : "📍 Add my stops"}
+                </button>
+              </div>
+            </div>
+          )}
+          {exWarn && ex && (
+            <div className="absolute inset-x-3 top-1/2 -translate-y-1/2 z-30 mx-auto max-w-sm rounded-3xl bg-white p-5 shadow-2xl text-center" role="alertdialog" aria-label="This map is our example">
+              <div className="font-display text-xl font-extrabold">{ex.kind === "city" ? "Want your own city on it?" : "Want your own trip on it?"}</div>
+              <p className="mt-2 text-sm text-ink/70">
+                This map is our example, {ex.shows}. {ex.kind === "city" ? "Type your city or town and we'll redraw it in the same style." : "Swap in your own places first: it takes about a minute."}
+              </p>
+              <div className="mt-4 grid gap-2">
+                <button className="rounded-full bg-coral px-5 py-3 font-extrabold text-white" onClick={() => makeItYours(ex.kind === "city" ? "search" : "describe")}>
+                  {ex.kind === "city" ? "📍 Type my city" : "✨ Describe my trip"}
+                </button>
+                <button className="rounded-full border-2 border-ink/15 px-5 py-2.5 font-extrabold" onClick={() => order(true)}>{etsy ? "Send the example to print" : "Order the example as it is"}</button>
+                <button className="text-sm font-bold text-ink/50 underline" onClick={() => setExWarn(false)}>Keep looking</button>
               </div>
             </div>
           )}

@@ -52,6 +52,22 @@ const fromPhoton = (f: PhotonFeature): PlaceResult => {
     lat: f.geometry.coordinates[1],
   };
 };
+/**
+ * Photon often returns a town twice: its council boundary, whose middle can be miles from the centre
+ * (Manchester's is in Fallowfield), and the town itself. Keep one entry, at the town's own point, so a
+ * map of "Manchester" is a map of its centre.
+ */
+export function photonPlaces(features: PhotonFeature[]): PlaceResult[] {
+  const out = new Map<string, PlaceResult & { centre: boolean }>();
+  for (const f of features) {
+    const p = { ...fromPhoton(f), centre: f.properties.osm_key === "place" };
+    const k = `${p.name}|${p.detail}`;
+    const had = out.get(k);
+    if (!had) out.set(k, p);
+    else if (!had.centre && p.centre) out.set(k, { ...had, lng: p.lng, lat: p.lat, centre: true });
+  }
+  return [...out.values()].map(({ name, detail, lng, lat }) => ({ name, detail, lng, lat }));
+}
 
 type OpenMeteoPlace = { name: string; admin1?: string; country?: string; latitude: number; longitude: number; feature_code?: string; population?: number };
 
@@ -86,7 +102,7 @@ export async function searchPlaces(q: string, full = false): Promise<PlaceResult
   if (cache.has(key)) return cache.get(key) as PlaceResult[];
 
   const ph = await photon<{ features?: PhotonFeature[] }>(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=6&lang=en`);
-  if (ph?.features?.length) return remember(key, uniq(ph.features.map(fromPhoton)));
+  if (ph?.features?.length) return remember(key, photonPlaces(ph.features));
 
   let results: PlaceResult[] = [];
   try {

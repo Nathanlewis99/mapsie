@@ -9,7 +9,7 @@ import { fetchRoads, followsRoads, guessMode, legKey } from "./geo";
 import { guessRegion, type RegionId } from "./products";
 import { templateStops, type TripTemplate } from "./templates";
 import { suggestedStyleFor, stickerSrc, type ArtStyleId } from "./stickers";
-import { startOwnTrip } from "./adExamples";
+import { exampleOf, startOwnTrip } from "./adExamples";
 
 export function newDesign(): Design {
   return normalizeDesign({
@@ -253,7 +253,14 @@ export const useEditor = create<EditorState>()(
             return { id: nanoid(8), kind: "original", name, origStyle: "papercut", palette: "auto", src: "", lng: at.lng + side * span * 0.16, lat: at.lat + span * 0.05, size: 14, rotation: side * 5 };
           });
           commit(
-            (d) => ({ ...d, title: t.title, subtitle: t.subtitle, stops, stickers, ...(keepLook ? {} : { theme: themeFromPreset(preset), stickerStyle: art }) }),
+            (d) => {
+              // A trip that replaces an ad's example without keeping its look starts from a plain map,
+              // not from the example's title font, pins and shading.
+              const f = newDesign();
+              const base: Design =
+                !keepLook && exampleOf(d) ? { ...d, font: f.font, layout: f.layout, text: f.text, route: f.route, markers: f.markers, visited: f.visited, originals: f.originals } : d;
+              return { ...base, title: t.title, subtitle: t.subtitle, stops, stickers, ...(keepLook ? {} : { theme: themeFromPreset(preset), stickerStyle: art }) };
+            },
             "edit",
             { fitRequest: get().fitRequest + 1, selectedSticker: null, tidyPending: true },
           );

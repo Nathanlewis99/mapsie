@@ -4,7 +4,8 @@ import Logo from "@/components/Logo";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import type { Design } from "@/lib/types";
-import { describeOptions, getRegion, guessRegion, itemPrice, money, priceLines, REGIONS, SHIPPING, type PrintOptions, type RegionId, type ShippingId } from "@/lib/products";
+import { DIGITAL_PRICE, PRODUCTS, describeOptions, getProduct, getRegion, guessRegion, itemPrice, money, priceLines, REGIONS, SHIPPING, type PrintOptions, type RegionId, type ShippingId } from "@/lib/products";
+import OpenInBrowser from "@/components/editor/OpenInBrowser";
 import PrintOptionsPicker from "@/components/PrintOptionsPicker";
 import ChristmasBanner from "@/components/ChristmasBanner";
 import { sizeNote } from "@/lib/legibility";
@@ -30,7 +31,14 @@ export default function Checkout({ design: saved }: { design: Design }) {
   const [showOptions, setShowOptions] = useState(false);
   const [region, setRegion] = useState<RegionId>("GB");
   const [shipping, setShipping] = useState<ShippingId>("standard");
+  // Phones open on the close-up (on the wall, an A4 print is a speck on a phone screen); computers on the wall.
   const [view, setView] = useState<"print" | "wall">("wall");
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const p = window.innerWidth < 1024;
+    setPhone(p);
+    if (p) setView("print");
+  }, []);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [digitalOk, setDigitalOk] = useState(false);
@@ -79,6 +87,17 @@ export default function Checkout({ design: saved }: { design: Design }) {
   const total = item + (digital ? 0 : ship.price[region]);
   leaveState.current = { size: opts.productId, framed: opts.frame !== "none", digital, region, emailed: !!email, options: showOptions, offer: !!offer, total };
 
+  const guarantee = digital
+    ? "📩 Your file is emailed to you a few minutes after you pay."
+    : `🚚 ${ship.label}, ${ship.detail}. Arrives damaged or misprinted? We reprint it free or refund you.`;
+  // The phone's Pay bar: if the digital file still needs its box ticked, take them to it instead.
+  const digitalBox = useRef<HTMLDivElement>(null);
+  const payFromBar = () => {
+    track("pay_bar", { digital });
+    if (digital && !digitalOk) return digitalBox.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    pay();
+  };
+
   const pay = async () => {
     track("pay_click", { region, framed: opts.frame !== "none", size: opts.productId });
     paid.current = true;
@@ -97,7 +116,9 @@ export default function Checkout({ design: saved }: { design: Design }) {
         <Link href="/" className="font-display text-2xl font-extrabold"><Logo /></Link>
         <Link href="/create" className="text-sm font-bold text-ink/60 hover:text-ink">← Back to editing</Link>
       </header>
-      <main className="max-w-6xl mx-auto px-6 pb-16 grid lg:grid-cols-[1.3fr_1fr] gap-10 items-start">
+      {/* Facebook's and Instagram's browsers don't offer Apple Pay or saved cards: offer the phone's own browser. */}
+      <OpenInBrowser inline save={async () => null} why={{ ios: "Apple Pay works in Safari. Open this page there?", android: "Paying is smoother in Chrome. Open this page there?" }} />
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pb-32 lg:pb-16 grid lg:grid-cols-[1.3fr_1fr] gap-6 lg:gap-10 items-start">
         <div className="space-y-3">
           <div className="flex gap-1 rounded-full bg-sand/70 p-1 w-fit">
             {(["wall", "print"] as const).map((v) => (
@@ -109,8 +130,8 @@ export default function Checkout({ design: saved }: { design: Design }) {
           {view === "wall" ? (
             <WallPreview key={`${opts.productId}-${opts.frame}-${opts.mount}`} design={design} />
           ) : (
-            <div className="grid place-items-center rounded-3xl bg-sand/70 p-8">
-              <FramedPoster key={`${opts.productId}-${opts.frame}-${opts.mount}`} design={design} width={Math.min(420, design.view.refWidth)} />
+            <div className="grid place-items-center rounded-3xl bg-sand/70 p-5 sm:p-8">
+              <FramedPoster key={`${opts.productId}-${opts.frame}-${opts.mount}`} design={design} width={Math.min(420, design.view.refWidth, phone ? Math.round(window.innerWidth * 0.62) : 420)} />
             </div>
           )}
         </div>
@@ -133,8 +154,34 @@ export default function Checkout({ design: saved }: { design: Design }) {
                 <span className="tabular-nums">{countdown(offer)}</span>
               </div>
             )}
+            <div className="pt-3 -mx-1 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="Size">
+              {PRODUCTS.filter((x) => !x.more).map((x) => {
+                const on = !digital && opts.productId === x.id;
+                return (
+                  <button
+                    key={x.id}
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => (track("checkout_size", { size: x.id }), setOpts((o) => ({ ...o, format: "print", productId: x.id, ...(getProduct(x.id).unframed ? { frame: "none" as const } : {}) })))}
+                    className={`shrink-0 rounded-xl border-2 px-2.5 py-1.5 text-left leading-tight ${on ? "border-coral bg-coral/10" : "border-ink/10 bg-white"}`}
+                  >
+                    <span className="block text-xs font-extrabold">{x.label}</span>
+                    <span className="block text-[11px] font-bold text-ink/50">{money(region, x.price[region])}</span>
+                  </button>
+                );
+              })}
+              <button
+                role="radio"
+                aria-checked={digital}
+                onClick={() => (track("checkout_size", { size: "digital" }), setOpts((o) => ({ ...o, format: "digital" })))}
+                className={`shrink-0 rounded-xl border-2 px-2.5 py-1.5 text-left leading-tight ${digital ? "border-coral bg-coral/10" : "border-ink/10 bg-white"}`}
+              >
+                <span className="block text-xs font-extrabold">Digital file</span>
+                <span className="block text-[11px] font-bold text-ink/50">{money(region, DIGITAL_PRICE[region])}</span>
+              </button>
+            </div>
             <button onClick={() => setShowOptions((v) => !v)} className="pt-2 text-sm font-extrabold text-coral-dark">
-              {showOptions ? "Done ✓" : design.frame === "none" ? "🖼️ Add a frame, or change size or paper" : "Change size, frame or mount"}
+              {showOptions ? "Done ✓" : digital ? "More sizes" : design.frame === "none" ? "🖼️ Add a frame, or choose the paper" : "Change frame, mount or paper"}
             </button>
           </div>
           {showOptions && (
@@ -162,7 +209,7 @@ export default function Checkout({ design: saved }: { design: Design }) {
             ))}
           </div>}
           {digital && (
-            <div className="rounded-2xl bg-sea/10 px-4 py-3 text-sm space-y-2">
+            <div ref={digitalBox} className="rounded-2xl bg-sea/10 px-4 py-3 text-sm space-y-2">
               <p><b>Digital file:</b> your map as a 300 dpi PNG, ready to print anywhere. We email you the download link a few minutes after you pay.</p>
               <label className="flex items-start gap-2">
                 <input type="checkbox" checked={digitalOk} onChange={(e) => setDigitalOk(e.target.checked)} className="mt-1 accent-coral" />
@@ -182,10 +229,18 @@ export default function Checkout({ design: saved }: { design: Design }) {
           <button onClick={pay} disabled={busy || (digital && !digitalOk)} className="w-full rounded-full bg-coral py-4 text-lg font-extrabold text-white shadow-lg shadow-coral/30 hover:bg-coral-dark disabled:opacity-50">
             {busy ? "One moment…" : `Pay ${money(region, total)}`}
           </button>
+          <p className="text-xs text-center text-ink/70 font-bold">{guarantee}</p>
           <p className="text-xs text-center text-ink/50 font-bold">Got a discount code or gift card? Add it on the next page.</p>
           <p className="text-xs text-center text-ink/40">Secure payment by Stripe · {digital ? "Instant digital delivery by email" : `Printed locally in ${getRegion(region).label} · Made to order`}</p>
         </div>
       </main>
+      {/* Phones: the price and Pay always in reach. */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-cream/95 backdrop-blur px-4 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
+        <button onClick={payFromBar} disabled={busy} className="w-full rounded-full bg-coral py-3.5 text-lg font-extrabold text-white shadow-lg shadow-coral/30 disabled:opacity-50">
+          {busy ? "One moment…" : `Pay ${money(region, total)}`}
+        </button>
+        <p className="mt-1 text-center text-[11px] font-bold text-ink/50 truncate">{digital ? "Emailed in minutes · Secure payment by Stripe" : `${ship.label} · ${ship.detail} · Free reprint if damaged`}</p>
+      </div>
     </div>
   );
 }

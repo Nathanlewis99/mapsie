@@ -752,6 +752,9 @@ export default function MapView(props: Props) {
     h.current.onOffFrame(off.map((s) => s.name), loose);
   };
   useEffect(() => {
+    // About to frame the trip (a new place was just added): the check runs when that move ends,
+    // so the "off the printed map" warning doesn't flash up for a place the map is flying to.
+    if (fitRequest && fitDone.current !== fitRequest && map.current) return;
     checkFrame();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [design.stops, mapWidth, height, mapReady]);

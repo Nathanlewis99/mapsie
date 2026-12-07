@@ -10,7 +10,6 @@ import EmailDesign from "./EmailDesign";
 import SaveOffer from "./SaveOffer";
 import ExitPoll from "./ExitPoll";
 import StickerEditor from "./StickerEditor";
-import OpenInBrowser from "./OpenInBrowser";
 import { countdown, myOffer, type MyOffer } from "@/lib/offers";
 import { adEvent } from "@/lib/adTrack";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -42,6 +41,8 @@ const TABS = [
   { id: "size", label: "Size", icon: "🖼️" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
+/** The guided path on phones: trip, then style, then size, then order. */
+const NEXT: Partial<Record<Tab, Tab>> = { trip: "style", style: "size", stickers: "size", text: "size" };
 type Sheet = "peek" | "half" | "full";
 /** Map stage height on phones for each panel size (the panel takes the rest). */
 const STAGE_H: Record<Sheet, string> = { peek: "h-[66dvh]", half: "h-[54dvh]", full: "h-[26dvh]" };
@@ -495,15 +496,6 @@ export default function Editor() {
   }, [design.stickers.length]);
   useEffect(() => {
     if (tab !== "stickers") setPlacing(false);
-    // Once: on a phone held upright, suggest turning it for a bigger map with the menu alongside.
-    if (tab === "trip" || !window.matchMedia("(max-width: 640px) and (orientation: portrait)").matches) return;
-    try {
-      if (localStorage.getItem("mapsie-rotate-hint")) return;
-      localStorage.setItem("mapsie-rotate-hint", "1");
-    } catch {
-      return;
-    }
-    setToast("Tip: turn your phone sideways for a bigger map with the menu alongside it.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
@@ -809,10 +801,10 @@ export default function Editor() {
     return () => clearInterval(iv);
   }, []);
 
-  // "Save your map" (with this week's hour-long discount): once, after intent: a second stop, or one stop
-  // and 40 seconds. Not for Etsy or partner sessions, nor anyone who already has a code.
+  // The timed "Save your map" pop-up is retired: shown 107 times from 28 Nov to 6 Dec with no emails saved,
+  // and it covered the map just as their trip appeared. Emailing the map stays (♡ in the header, and the
+  // "Not ready to order yet?" note after a few minutes). A code someone already has still counts down.
   const [saveOpen, setSaveOpen] = useState(false);
-  const [saveShown, setSaveShown] = useState(false);
   const [offer, setOffer] = useState<MyOffer | null>(null);
   const [, tickOffer] = useState(0);
   useEffect(() => {
@@ -820,36 +812,9 @@ export default function Editor() {
     const t = setInterval(() => (setOffer(myOffer()), tickOffer((n) => n + 1)), 1000);
     return () => clearInterval(t);
   }, []);
-  const saveSeen = () => {
-    try {
-      return !!(sessionStorage.getItem("mapsie-save-offer") || localStorage.getItem("mapsie-saved-email"));
-    } catch {
-      return true;
-    }
-  };
-  const showSave = () => {
-    if (saveShown || saveSeen() || myOffer()) return;
-    try {
-      sessionStorage.setItem("mapsie-save-offer", "1");
-    } catch {}
-    setSaveShown(true);
-    setSaveOpen(true);
-    track("save_offer_shown", { stops: useEditor.getState().design.stops.length });
-  };
-  const saveEligible = !etsy && !partnerMe && !exId && design.stops.length >= 1; // not for an untouched example
-  useEffect(() => {
-    if (!saveEligible || saveShown) return;
-    if (design.stops.length >= 2) {
-      const t = setTimeout(showSave, 1500);
-      return () => clearTimeout(t);
-    }
-    const t = setTimeout(showSave, 40_000);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saveEligible, saveShown, design.stops.length >= 2]);
   // Why people leave: what they'd done when the tab closed or went to the background.
   const leaveRef = useRef<Record<string, string | number | boolean>>({});
-  leaveRef.current = { page: "editor", loadSec: Math.round(performance.now() / 1000), drawn: !!(typeof window !== "undefined" && (window as unknown as { __MAPSIE_DRAWN?: boolean }).__MAPSIE_DRAWN), stops: design.stops.length, stickers: design.stickers.length, tab, saveShown, offer: !!offer, ordering: busy === "order", example: exId ?? "" };
+  leaveRef.current = { page: "editor", loadSec: Math.round(performance.now() / 1000), drawn: !!(typeof window !== "undefined" && (window as unknown as { __MAPSIE_DRAWN?: boolean }).__MAPSIE_DRAWN), stops: design.stops.length, stickers: design.stickers.length, tab, offer: !!offer, ordering: busy === "order", example: exId ?? "" };
   useEffect(() => trackLeave("leave", () => leaveRef.current), []);
 
   // The exit poll: once ever, to people who've added a stop but gone quiet for a minute (or, on a
@@ -892,7 +857,7 @@ export default function Editor() {
 
   // A gentle, one-time offer to email the design to people who've started a map but
   // haven't ordered after a few minutes (not for Etsy buyers, who've already paid).
-  const nudgeArmed = design.stops.length >= 2 && !etsy && !saveShown;
+  const nudgeArmed = design.stops.length >= 2 && !etsy && !exId;
   useEffect(() => {
     if (!nudgeArmed) return;
     try {
@@ -1453,9 +1418,6 @@ export default function Editor() {
             </div>
           )}
 
-          {!sel && !selectedLabel && !selectedLeg && (
-            <OpenInBrowser save={async () => (useEditor.getState().design.stops.length ? saveSnapshot(useEditor.getState().design) : null)} />
-          )}
           {!mapDrawn && design.stops.length === 0 && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={waitPrint} alt="" aria-hidden className="absolute inset-0 m-auto max-h-[70%] max-w-[92%] w-auto h-auto object-contain rounded-xl shadow-xl opacity-90 pointer-events-none z-[5]" />
@@ -1576,6 +1538,31 @@ export default function Editor() {
             {tab === "text" && <TextPanel />}
             {tab === "size" && <SizePanel />}
           </div>
+          {/* Phones: once the map is theirs, the next step and the order button sit under their thumb. */}
+          {design.stops.length > 0 && !exId && (
+            <div className="lg:hidden land:hidden flex gap-2 border-t border-ink/10 bg-cream px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              {NEXT[tab] && (
+                <button
+                  onClick={() => {
+                    const to = NEXT[tab]!;
+                    track("next_step", { from: tab, to });
+                    setTab(to);
+                    if (sheet === "peek") setSheet("half");
+                  }}
+                  className="shrink-0 rounded-full border-2 border-ink/15 bg-white px-4 py-2.5 text-sm font-extrabold"
+                >
+                  Next: {TABS.find((t) => t.id === NEXT[tab])!.label} →
+                </button>
+              )}
+              <button
+                onClick={() => (track("order_bar", { tab }), order())}
+                disabled={!!busy}
+                className="flex-1 rounded-full bg-coral py-2.5 text-sm font-extrabold text-white shadow-lg shadow-coral/30 disabled:opacity-50 whitespace-nowrap"
+              >
+                {busy === "order" ? "Saving…" : etsy ? "Send to print →" : `Order · ${money(region, price)} →`}
+              </button>
+            </div>
+          )}
         </aside>
       </div>
 

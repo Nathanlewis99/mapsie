@@ -16,7 +16,7 @@ export function inAppBrowser(): "instagram" | "facebook" | null {
   return null;
 }
 
-export default function OpenInBrowser({ save }: { save: () => Promise<string | null> }) {
+export default function OpenInBrowser({ save, inline = false, why }: { save: () => Promise<string | null>; inline?: boolean; why?: { ios: string; android: string } }) {
   const [app, setApp] = useState<ReturnType<typeof inAppBrowser>>(null);
   const [help, setHelp] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,7 +56,7 @@ export default function OpenInBrowser({ save }: { save: () => Promise<string | n
   };
 
   return (
-    <div className="absolute top-2 inset-x-2 z-30 mx-auto max-w-md rounded-2xl bg-ink text-white shadow-xl px-3 py-2 text-sm">
+    <div className={`${inline ? "mx-4 mt-2" : "absolute top-2 inset-x-2 z-30 mx-auto"} max-w-md rounded-2xl bg-ink text-white shadow-xl px-3 py-2 text-sm`}>
       {help ? (
         <div className="flex items-start gap-2">
           <span className="flex-1">
@@ -66,7 +66,7 @@ export default function OpenInBrowser({ save }: { save: () => Promise<string | n
         </div>
       ) : (
         <div className="flex items-center gap-2">
-          <span className="flex-1 leading-tight">Smoother in {ios ? "Safari" : "Chrome"}: open the designer there?</span>
+          <span className="flex-1 leading-tight">{why ? (ios ? why.ios : why.android) : `Smoother in ${ios ? "Safari" : "Chrome"}: open the designer there?`}</span>
           <button onClick={open} disabled={busy} className="shrink-0 rounded-full bg-coral px-3 py-1.5 font-extrabold whitespace-nowrap disabled:opacity-60">
             {busy ? "Saving…" : `Open in ${ios ? "Safari" : "Chrome"}`}
           </button>

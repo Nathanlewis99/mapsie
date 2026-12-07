@@ -143,12 +143,18 @@ export default function ConsentManager() {
 
   if (!cfg || !open) return null;
   return (
-    <div role="dialog" aria-label="Cookie choices" className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-xl rounded-3xl bg-white p-5 shadow-2xl border border-ink/10 text-sm space-y-3">
-      <div className="font-extrabold text-base">🍪 Cookies</div>
-      <p className="text-ink/70">
+    // On a phone it's a slim strip (the map is behind it); the full wording is a tap away under "Choose".
+    <div role="dialog" aria-label="Cookie choices" className={`fixed inset-x-2 sm:inset-x-3 bottom-2 sm:bottom-3 z-[60] mx-auto max-w-xl rounded-2xl sm:rounded-3xl bg-white shadow-2xl border border-ink/10 text-sm ${choosing ? "p-4 sm:p-5 space-y-3" : "p-3 sm:p-5 space-y-2 sm:space-y-3"}`}>
+      <div className="hidden sm:block font-extrabold text-base">🍪 Cookies</div>
+      <p className={`text-ink/70 ${choosing ? "" : "hidden sm:block"}`}>
         We&apos;d like to use cookies to see how people find Mapsie (Google Analytics) and to measure our ads on Instagram, Facebook,
         Pinterest and Google. They&apos;re optional and off unless you say yes. <Link href="/legal/cookies" className="underline font-bold">Details</Link>
       </p>
+      {!choosing && (
+        <p className="sm:hidden text-xs text-ink/70 leading-snug">
+          🍪 Optional cookies to measure our ads and visits. Off unless you say yes. <Link href="/legal/cookies" className="underline font-bold">Details</Link>
+        </p>
+      )}
       {choosing && (
         <div className="space-y-2 rounded-2xl bg-sand/50 p-3">
           <label className="flex items-start gap-2"><input type="checkbox" checked disabled className="mt-1" /><span><b>Essential</b>: sign-in and saving your design. Always on.</span></label>
@@ -157,12 +163,12 @@ export default function ConsentManager() {
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => decide(!!cfg.ga4, !!(cfg.metaPixel || cfg.googleAds || cfg.pinterest))} className="rounded-full bg-coral px-4 py-2 font-extrabold text-white">Accept all</button>
-        <button onClick={() => decide(false, false)} className="rounded-full border-2 border-ink/15 px-4 py-2 font-extrabold">Reject all</button>
+        <button onClick={() => decide(!!cfg.ga4, !!(cfg.metaPixel || cfg.googleAds || cfg.pinterest))} className="rounded-full bg-coral px-4 py-1.5 sm:py-2 font-extrabold text-white">Accept all</button>
+        <button onClick={() => decide(false, false)} className="rounded-full border-2 border-ink/15 px-4 py-1.5 sm:py-2 font-extrabold">Reject all</button>
         {choosing ? (
           <button onClick={() => decide(analytics && !!cfg.ga4, ads)} className="rounded-full border-2 border-ink/15 px-4 py-2 font-extrabold">Save my choices</button>
         ) : (
-          <button onClick={() => { const c = readConsent(); setAnalytics(!!c?.analytics); setAds(!!c?.ads); setChoosing(true); }} className="rounded-full px-3 py-2 font-bold underline text-ink/60">Choose</button>
+          <button onClick={() => { const c = readConsent(); setAnalytics(!!c?.analytics); setAds(!!c?.ads); setChoosing(true); }} className="rounded-full px-2 sm:px-3 py-1.5 sm:py-2 font-bold underline text-ink/60">Choose</button>
         )}
       </div>
     </div>

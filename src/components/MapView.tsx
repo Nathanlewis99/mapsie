@@ -249,6 +249,19 @@ export default function MapView(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // --- a different design was opened (an ad's example, a restored or shared map, a fresh start):
+  // the map only reads the framing when it's created, so move it to the new design's framing.
+  const shownId = useRef(design.id);
+  useEffect(() => {
+    if (shownId.current === design.id) return;
+    shownId.current = design.id;
+    whenMap((m) => {
+      const v = latest.current.view;
+      m.jumpTo({ center: v.center, zoom: v.zoom + Math.log2(widthRef.current / (v.refWidth || widthRef.current)), bearing: v.bearing });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [design.id]);
+
   // --- lock the framing: markers and labels stay editable, the map itself doesn't move
   useEffect(
     () =>

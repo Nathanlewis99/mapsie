@@ -55,6 +55,8 @@ export function trackVisit() {
   track("visit", {
     source: p.get("utm_source") ?? (ref || "direct"),
     ...(p.get("utm_campaign") ? { campaign: p.get("utm_campaign")! } : {}),
+    // Which ad it was (Meta fills utm_content with the ad's name), so each ad can be judged by what its visitors did.
+    ...(p.get("utm_content") ? { ad: p.get("utm_content")!.slice(0, 60) } : {}),
     landing: location.pathname.split("/").slice(0, 2).join("/") || "/",
     device: matchMedia("(pointer: coarse)").matches ? "mobile" : "desktop",
   });

@@ -4,6 +4,7 @@ import { fulfilOrder, markPaymentFailed } from "@/lib/server/fulfil";
 import { issueGiftCard, settleGiftCards } from "@/lib/server/giftcards";
 import { creditPartnerCode } from "@/lib/server/partners";
 import { completeGiftPurchase } from "@/lib/server/partnerShop";
+import { spendTestCode } from "@/lib/server/testCodes";
 
 export async function POST(req: Request) {
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -45,6 +46,8 @@ export async function POST(req: Request) {
           ...(s.amount_total != null ? { total: s.amount_total / 100 } : {}),
         }),
       );
+      // An admin test order at cost: its code is now spent.
+      if (s.metadata?.testCode) after(() => spendTestCode(s.metadata!.testCode, orderId));
       // If a gift card paid for some of it: mark it used, and send any balance as a new code.
       if (s.total_details?.amount_discount) {
         after(() => settleGiftCards(s.id, orderId, s.customer_details?.email ?? s.customer_email ?? ""));

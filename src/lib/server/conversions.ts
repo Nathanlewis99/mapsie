@@ -51,7 +51,7 @@ const sha256 = (s: string) => createHash("sha256").update(s.trim().toLowerCase()
 /** Send the sale to Meta and Google Analytics (each only if configured and agreed to). Never throws. */
 export async function sendPurchaseConversions(o: Order) {
   const c = o.adConsent;
-  if (!c || o.source === "etsy") return;
+  if (!c || o.source === "etsy" || o.adminTest) return; // admin test orders aren't sales
   const value = o.total;
   const currency = o.currency.toUpperCase();
   const jobs: Promise<unknown>[] = [];

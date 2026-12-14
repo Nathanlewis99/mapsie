@@ -54,13 +54,21 @@ export default function Checkout({ design: saved }: { design: Design }) {
   const [err, setErr] = useState("");
   useEffect(() => setRegion(storedRegion()), []);
   // A personal "Save your map" code from this browser, ticking down; applied for them at payment.
+  // Checked each second, but the page (with its map preview) only redraws when the code changes;
+  // the countdown ticks by itself (OfferClock).
   const [offer, setOffer] = useState<MyOffer | null>(null);
-  const [, tick] = useState(0);
   useEffect(() => {
-    setOffer(myOffer());
-    const t = setInterval(() => (setOffer(myOffer()), tick((n) => n + 1)), 1000);
+    const check = () => setOffer((was) => {
+      const now = myOffer();
+      return was?.code === now?.code && was?.expiresAt === now?.expiresAt ? was : now;
+    });
+    check();
+    const t = setInterval(check, 1000);
     return () => clearInterval(t);
   }, []);
+  // Admin test order at cost (?test=TEST-XXXXXXXX): the server checks it's an admin with 2FA and prices it.
+  const [testCode, setTestCode] = useState("");
+  useEffect(() => setTestCode(new URLSearchParams(location.search).get("test")?.trim().toUpperCase() ?? ""), []);
   const paid = useRef(false);
   const leaveState = useRef<Record<string, string | number | boolean>>({});
   useEffect(() => trackLeave("checkout_leave", () => (paid.current ? { paid: true } : leaveState.current)), []);
@@ -103,7 +111,7 @@ export default function Checkout({ design: saved }: { design: Design }) {
     paid.current = true;
     setBusy(true);
     setErr("");
-    const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ designId: saved.id, email, shipping, region, options: opts, visitId: visitId(), attribution: attribution(), offerCode: offer?.code }) });
+    const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ designId: saved.id, email, shipping, region, options: opts, visitId: visitId(), attribution: attribution(), offerCode: testCode || offer?.code }) });
     const j = await r.json();
     if (!r.ok) return (paid.current = false), setErr(j.error ?? "Something went wrong"), setBusy(false);
     window.location.href = j.url;
@@ -148,10 +156,12 @@ export default function Checkout({ design: saved }: { design: Design }) {
                 <div key={l.label} className="flex justify-between text-sm font-bold"><span>{l.label}</span><span>{money(region, l.amount)}</span></div>
               ))}
             </div>
-            {offer && (
+            {testCode ? (
+              <div className="mt-2 rounded-xl bg-ink/10 px-3 py-2 text-sm font-extrabold">🧪 Admin test order ({testCode}): charged at cost at payment</div>
+            ) : offer && (
               <div className="mt-2 flex justify-between rounded-xl bg-coral/10 px-3 py-2 text-sm font-extrabold text-coral-dark">
                 <span>⏱️ Your {offer.pct}% off ({offer.code}) is applied at payment</span>
-                <span className="tabular-nums">{countdown(offer)}</span>
+                <span className="tabular-nums"><OfferClock offer={offer} /></span>
               </div>
             )}
             <div className="pt-3 -mx-1 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="Size">
@@ -243,4 +253,14 @@ export default function Checkout({ design: saved }: { design: Design }) {
       </div>
     </div>
   );
+}
+
+/** The time left on their code, ticking by itself so the page around it isn't redrawn each second. */
+function OfferClock({ offer }: { offer: MyOffer }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return <>{countdown(offer)}</>;
 }

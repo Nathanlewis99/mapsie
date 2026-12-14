@@ -71,6 +71,8 @@ export interface Order {
   /** A free replacement: the order it replaces, and the support ticket behind it. */
   reprintOf?: string;
   supportTicket?: string;
+  /** An admin's test order at cost (testCodes.ts): the code used and what it would normally cost. Kept out of ad tracking. */
+  adminTest?: { code: string; listPrice: number };
   /** A digital file (download link emailed) rather than a print. */
   digital?: boolean;
   /** Where it was bought: our checkout (default) or Etsy. */

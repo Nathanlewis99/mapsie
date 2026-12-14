@@ -7,7 +7,9 @@ import Stripe from "stripe";
 import { getDesign, saveDesign, saveOrder, type Order } from "@/lib/server/db";
 import { allowedOptions, describeOptions, FRAMES, GLAZES, getRegion, itemPrice, MOUNTS, PAPERS, PRODUCTS, SHIPPING, type PrintOptions, type RegionId, type ShippingId } from "@/lib/products";
 import { normalizeDesign } from "@/lib/types";
-import { currentUser } from "@/lib/server/auth";
+import { currentUser, getSession } from "@/lib/server/auth";
+import { adminMfaValid } from "@/lib/session";
+import { atCost, isTestCode, testCodeState } from "@/lib/server/testCodes";
 import { partnerForCheckout } from "@/lib/server/partners";
 import { liveCode } from "@/lib/server/offers";
 
@@ -38,6 +40,18 @@ export async function POST(req: Request) {
   const ship = SHIPPING.find((s) => s.id === body.shipping) ?? SHIPPING[0];
   // Prices are always worked out on the server, never trusted from the browser.
   const item = itemPrice(design, region.id);
+  // An admin test code: the whole order at what it costs us (see testCodes.ts), once per code.
+  const code = typeof body.offerCode === "string" ? body.offerCode.trim().toUpperCase() : "";
+  let test: { code: string; total: number } | null = null;
+  if (isTestCode(code)) {
+    const s = await getSession();
+    if (!s?.admin || !adminMfaValid(s)) return NextResponse.json({ error: "Test codes only work when you're signed in as an admin (with 2FA done in the last 12 hours)." }, { status: 403 });
+    const state = await testCodeState(code);
+    if (state !== "ok") return NextResponse.json({ error: state === "used" ? "This test code has already been used." : "That test code isn't valid." }, { status: 400 });
+    const total = await atCost(design, region.id, ship.id, design.format === "digital");
+    if (total == null) return NextResponse.json({ error: "Prodigi's price for this print isn't known yet (refresh costs in admin)." }, { status: 400 });
+    test = { code, total };
+  }
   const order: Order = {
     id: `ord_${nanoid(10)}`,
     designId: design.id,
@@ -46,7 +60,8 @@ export async function POST(req: Request) {
     shipping: ship.id,
     region: region.id,
     currency: region.currency,
-    total: item + (design.format === "digital" ? 0 : ship.price[region.id]),
+    total: test ? test.total : item + (design.format === "digital" ? 0 : ship.price[region.id]),
+    ...(test ? { adminTest: { code: test.code, listPrice: item + (design.format === "digital" ? 0 : ship.price[region.id]) } } : {}),
     ...(design.format === "digital" ? { digital: true } : {}),
     status: "pending_payment",
     visitId: typeof body.visitId === "string" && /^[a-z0-9]{8,40}$/.test(body.visitId) ? body.visitId : undefined,
@@ -73,22 +88,22 @@ export async function POST(req: Request) {
   // registration is added in Stripe. Prices stay tax-inclusive, so customers see the same totals.
   const tax = process.env.STRIPE_TAX === "on";
   // A personal "Save your map" code from this browser: applied for them (Stripe then hides the code box).
-  const offerPromo = typeof body.offerCode === "string" && body.offerCode ? await liveCode(body.offerCode.toUpperCase()).catch(() => null) : null;
+  const offerPromo = !test && typeof body.offerCode === "string" && body.offerCode ? await liveCode(body.offerCode.toUpperCase()).catch(() => null) : null;
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     // Discount codes are created in the Stripe dashboard (Products > Coupons > promotion codes).
-    ...(offerPromo ? { discounts: [{ promotion_code: offerPromo }] } : { allow_promotion_codes: true }),
+    ...(test ? {} : offerPromo ? { discounts: [{ promotion_code: offerPromo }] } : { allow_promotion_codes: true }),
     customer_email: body.email,
     line_items: [
       {
         quantity: 1,
         price_data: {
           currency: region.currency,
-          unit_amount: cents(item),
+          unit_amount: cents(test ? test.total : item),
           ...(tax ? { tax_behavior: "inclusive" as const } : {}),
           product_data: {
             ...(tax ? { tax_code: "txcd_99999999" } : {}), // general tangible goods (printed posters)
-            name: `Mapsie print: ${design.title}`,
+            name: `${test ? "Admin test at cost · " : ""}Mapsie print: ${design.title}`,
             description: `Art print: ${describeOptions(design)}`,
           },
         },
@@ -102,13 +117,13 @@ export async function POST(req: Request) {
         shipping_rate_data: {
           type: "fixed_amount",
           display_name: `${ship.label} (${ship.detail})`,
-          fixed_amount: { amount: cents(ship.price[region.id]), currency: region.currency },
+          fixed_amount: { amount: test ? 0 : cents(ship.price[region.id]), currency: region.currency },
           ...(tax ? { tax_behavior: "inclusive" as const, tax_code: "txcd_92010001" } : {}), // shipping
         },
       },
     ],
     }),
-    metadata: { orderId: order.id },
+    metadata: { orderId: order.id, ...(test ? { testCode: test.code } : {}) },
     // Stripe's payment page in Mapsie's colours, font, icon and wordmark.
     branding_settings: {
       display_name: "Mapsie",

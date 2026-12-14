@@ -19,6 +19,7 @@ interface Status {
   refunded?: boolean;
   etsy?: boolean;
   digital?: boolean;
+  test?: boolean;
   shipments?: { carrier?: string; trackingNumber?: string; trackingUrl?: string }[];
 }
 
@@ -67,7 +68,7 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
 
   // Tell the ad platforms about the sale, once per order (only if the visitor agreed to ad cookies).
   useEffect(() => {
-    if (!o || o.etsy || ["pending_payment", "failed", "cancelled"].includes(o.status)) return;
+    if (!o || o.etsy || o.test || ["pending_payment", "failed", "cancelled"].includes(o.status)) return;
     const c = readConsent();
     if (!c?.ads && !c?.analytics) return;
     const key = `mapsie-conv-${orderId}`;

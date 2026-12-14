@@ -1,6 +1,6 @@
 import { promises as fs } from "fs";
 import path from "path";
-import { deleteOldErrors, deleteOldDesignEmails, deleteOldEvents, deleteUnorderedDesigns, listOrdersByStatus, listOrdersDueForPrint, rendersDir, updateOrder } from "./db";
+import { deleteOldErrors, deleteOldDesignEmails, deleteOldEvents, deleteUnorderedDesigns, deleteUnusedPhotos, listOrdersByStatus, listOrdersDueForPrint, rendersDir, updateOrder } from "./db";
 import { processPaidOrders, ROLE, sendToPrint } from "./fulfil";
 import { alertAdmin } from "./email";
 import { publicUrl } from "./urls";
@@ -20,6 +20,8 @@ async function sendDueOrders() {
 async function cleanUp() {
   const day = 24 * 3600_000;
   const designs = await deleteUnorderedDesigns(new Date(Date.now() - 90 * day).toISOString());
+  // Photos go with the last map that uses them (a photo never saved in a map: 90 days after it was added).
+  const photos = await deleteUnusedPhotos(new Date(Date.now() - 90 * day).toISOString());
   await deleteOldEvents(new Date(Date.now() - 400 * day).toISOString()); // analytics: about 13 months
   await deleteOldErrors(new Date(Date.now() - 365 * day).toISOString());
   await deleteOldDesignEmails(new Date(Date.now() - 365 * day).toISOString()); // "email me my design": 12 months
@@ -32,7 +34,7 @@ async function cleanUp() {
       files++;
     }
   }
-  if (designs || files) console.log(`[cleanup] removed ${designs} unordered designs, ${files} old print files`);
+  if (designs || files || photos) console.log(`[cleanup] removed ${designs} unordered designs, ${photos} unused photos, ${files} old print files`);
 }
 
 /** A render interrupted by a restart: put it back in the queue. Only one worker runs, so this is safe. */

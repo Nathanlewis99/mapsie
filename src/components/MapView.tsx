@@ -620,6 +620,12 @@ export default function MapView(props: Props) {
             node.style.width = `${px}px`;
             node.style.height = `${photo.height}px`;
             inner = photo.el;
+            if (print) {
+              // Photos are fetched by link (/api/photos): the print waits until each is in.
+              const w = window as unknown as { __MAPSIE_WAIT?: Promise<unknown>[] };
+              const img = inner.querySelector("img");
+              if (img) (w.__MAPSIE_WAIT ??= []).push(img.decode().catch(() => {}));
+            }
           } else if (print && st.kind === "original" && st.name && originalFinish(st.origStyle)) {
             // Print: vintage styles (engraved, hand-coloured) drawn live on the vector art in a large frame
             // (screens use finished images), so they're sharp and keep their hatching at print resolution.

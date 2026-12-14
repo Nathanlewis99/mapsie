@@ -227,6 +227,14 @@ const SCHEMA = `
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS support_files_ticket ON support_files(ticket_id);
+  -- Customers' own photos on their maps, kept apart from the design (which links to /api/photos/<id>),
+  -- so designs stay small enough to save and edit quickly on phones. The id is a hash of the picture.
+  CREATE TABLE IF NOT EXISTS photos (
+    id TEXT PRIMARY KEY,
+    mime TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
   -- "Email me my design": the link we sent, and whether they asked for one reminder.
   CREATE TABLE IF NOT EXISTS design_emails (
     id TEXT PRIMARY KEY,
@@ -405,12 +413,42 @@ export async function dbKind() {
   return (await conn()).kind;
 }
 
+// ---------------------------------------------------------------- photos
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+const PHOTO_ID = /^ph_[a-f0-9]{32}$/;
+/** Keep a photo (base64) and return the link a design uses for it. The same picture always gets the same link. */
+export async function storePhoto(mime: string, base64: string): Promise<string> {
+  const { createHash } = await import("crypto");
+  const id = `ph_${createHash("sha256").update(base64).digest("hex").slice(0, 32)}`;
+  await run("INSERT INTO photos (id, mime, data, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING", [id, mime, base64, now()]);
+  return `/api/photos/${id}`;
+}
+export async function getPhoto(id: string): Promise<{ mime: string; data: string } | null> {
+  if (!PHOTO_ID.test(id)) return null;
+  const r = await one("SELECT mime, data FROM photos WHERE id = ?", [id]);
+  return r ? { mime: String(r.mime), data: String(r.data) } : null;
+}
+const INLINE_PHOTO = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
+/** Photos pasted into a design as data (older designs, or if the upload failed) move out to /api/photos. */
+export async function offloadPhotos<T extends Design>(d: T): Promise<T> {
+  if (!d.stickers?.some((st) => st.src?.startsWith("data:image/"))) return d;
+  const stickers = await Promise.all(
+    d.stickers.map(async (st) => {
+      const m = st.src?.startsWith("data:image/") ? INLINE_PHOTO.exec(st.src) : null;
+      return m ? { ...st, src: await storePhoto(m[1], m[2]) } : st;
+    }),
+  );
+  return { ...d, stickers };
+}
+
 // ---------------------------------------------------------------- design snapshots
 export async function saveDesign(d: Design) {
+  d = await offloadPhotos(d);
   await run("INSERT INTO designs (id, json, created_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET json = excluded.json", [d.id, JSON.stringify(d), now()]);
 }
 /** A map in progress (see /api/drafts): its date moves on with each save, so cleanup counts from the last change. */
 export async function saveDraft(d: Design) {
+  d = await offloadPhotos(d);
   await run("INSERT INTO designs (id, json, created_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET json = excluded.json, created_at = excluded.created_at", [d.id, JSON.stringify(d), now()]);
 }
 export async function getDesign(id: string): Promise<Design | null> {
@@ -554,6 +592,7 @@ export async function getSavedDesign(userId: string, id: string): Promise<SavedD
 export async function upsertSavedDesign(userId: string, design: Design, id?: string, name?: string): Promise<string> {
   // `name` labels the map in the account list (e.g. "… (copy)") without changing the printed title.
   const title = (name || design.title || "Untitled map").slice(0, 80);
+  design = await offloadPhotos(design);
   if (id && (await one("SELECT 1 AS x FROM saved_designs WHERE id = ? AND user_id = ?", [id, userId]))) {
     await run("UPDATE saved_designs SET title = ?, json = ?, updated_at = ? WHERE id = ?", [title, JSON.stringify(design), now(), id]);
     return id;
@@ -642,6 +681,16 @@ export async function listOrdersDueForPrint(nowIso: string): Promise<Order[]> {
 /** Delete design snapshots older than the cutoff that no order uses. Returns how many. */
 export async function deleteUnorderedDesigns(beforeIso: string): Promise<number> {
   return run("DELETE FROM designs WHERE created_at < ? AND id NOT IN (SELECT design_id FROM orders WHERE design_id IS NOT NULL)", [beforeIso]);
+}
+
+/** Photos older than the cutoff that no design, draft or saved map uses any more. Returns how many. */
+export async function deleteUnusedPhotos(beforeIso: string): Promise<number> {
+  return run(
+    `DELETE FROM photos WHERE created_at < ?
+       AND NOT EXISTS (SELECT 1 FROM designs WHERE designs.json LIKE '%' || photos.id || '%')
+       AND NOT EXISTS (SELECT 1 FROM saved_designs WHERE saved_designs.json LIKE '%' || photos.id || '%')`,
+    [beforeIso],
+  );
 }
 
 // ---------------------------------------------------------------- errors

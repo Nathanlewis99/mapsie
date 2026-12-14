@@ -31,6 +31,7 @@ import { PHOTO_BORDERS, PHOTO_BORDER_COLOURS, PHOTO_FILTERS, PHOTO_SHAPES, photo
 import { normalizeDesign, type Design, type TextEffect } from "@/lib/types";
 import { TripPanel, StylePanel, StickersPanel, TextPanel, SizePanel } from "./Panels";
 import { stopSource, track, trackEach, trackLeave } from "@/lib/track";
+import { isInlinePhoto, photosInFlight, sendInlinePhoto } from "@/lib/photos";
 import { EXAMPLES, adExample, exampleOf } from "@/lib/adExamples";
 
 const TABS = [
@@ -644,18 +645,28 @@ export default function Editor() {
     }
   };
 
+  // Photos held as data in the design (just added, or an older map) go up to our side once and the
+  // design keeps a link instead, so it stays small and quick to edit and save on phones (lib/photos.ts).
+  const inlinePhotos = design.stickers.filter((st) => st.kind === "photo" && isInlinePhoto(st.src)).map((st) => st.src);
+  const inlineKey = inlinePhotos.map((src) => src.length + src.slice(-24)).join("|");
+  useEffect(() => {
+    for (const src of inlinePhotos) sendInlinePhoto(src).then((url) => url && useEditor.getState().swapPhotoSrc(src, url));
+  }, [inlineKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Keep a copy of the map on our side (under a cookie, no sign-up) as they work, so it's there when
   // they come back even if the browser has cleared its storage. Not for Etsy or partner sessions.
-  const draftKey = JSON.stringify(design);
+  // Keyed on the design object itself (every change makes a new one), written out only when it's sent.
   const draftOn = !etsy && !partnerMe && design.stops.length > 0 && !exId; // an untouched example isn't their map
   useEffect(() => {
     if (!draftOn) return;
     const t = setTimeout(() => {
-      if (draftKey.length > 4_000_000) return;
-      fetch("/api/drafts", { method: "POST", headers: { "content-type": "application/json" }, body: draftKey, keepalive: draftKey.length < 60_000 }).catch(() => {});
+      if (photosInFlight()) return; // saved again once the photo's link is in (that's a change too)
+      const body = JSON.stringify(useEditor.getState().design);
+      if (body.length > 4_000_000) return;
+      fetch("/api/drafts", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: body.length < 60_000 }).catch(() => {});
     }, 4000);
     return () => clearTimeout(t);
-  }, [draftKey, draftOn]);
+  }, [design, draftOn]);
   // The ad's own finished map (see adExamples), shown until they put their own place or trip on it.
   const [cardHidden, setCardHidden] = useState(false);
   const loadExample = async (id: string) => {
@@ -806,10 +817,15 @@ export default function Editor() {
   // "Not ready to order yet?" note after a few minutes). A code someone already has still counts down.
   const [saveOpen, setSaveOpen] = useState(false);
   const [offer, setOffer] = useState<MyOffer | null>(null);
-  const [, tickOffer] = useState(0);
   useEffect(() => {
-    setOffer(myOffer());
-    const t = setInterval(() => (setOffer(myOffer()), tickOffer((n) => n + 1)), 1000);
+    // Checked each second, but the editor only redraws when the code itself changes; the countdown
+    // ticks on its own (OfferClock), so the whole editor isn't redrawn every second.
+    const check = () => setOffer((was) => {
+      const now = myOffer();
+      return was?.code === now?.code && was?.expiresAt === now?.expiresAt ? was : now;
+    });
+    check();
+    const t = setInterval(check, 1000);
     return () => clearInterval(t);
   }, []);
   // Christmas: visitors from our Facebook and Instagram ads unlock 10% off with their first place (XMAS_UNLOCK).
@@ -999,7 +1015,7 @@ export default function Editor() {
           )}
           {offer && !etsy && (
             <span title={`${offer.pct}% off with ${offer.code}, applied at checkout`} className="ml-1 hidden sm:inline rounded-full bg-coral/15 px-2 py-1 text-xs font-extrabold text-coral-dark tabular-nums whitespace-nowrap">
-              −{offer.pct}% ⏱️ {countdown(offer)}
+              −{offer.pct}% ⏱️ <OfferClock offer={offer} />
             </span>
           )}
           <button
@@ -1619,7 +1635,7 @@ export default function Editor() {
       {offer && !etsy && (
         // On phones the header is full, so the countdown sits just under it.
         <div className="sm:hidden fixed right-3 top-[64px] z-30 rounded-full bg-coral px-3 py-1 text-xs font-extrabold text-white shadow-lg tabular-nums pointer-events-none">
-          {offer.pct}% off · ⏱️ {countdown(offer)}
+          {offer.pct}% off · ⏱️ <OfferClock offer={offer} />
         </div>
       )}
       {sel && phone && editingSticker && (
@@ -1687,4 +1703,14 @@ export default function Editor() {
       )}
     </div>
   );
+}
+
+/** The time left on their code, ticking by itself so the editor around it isn't redrawn each second. */
+function OfferClock({ offer }: { offer: MyOffer }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return <>{countdown(offer)}</>;
 }

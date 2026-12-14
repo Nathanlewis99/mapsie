@@ -55,7 +55,7 @@ export default function PrivacyPage() {
         <Sub title="Your designs">
           <p>
             The maps you create: the places you search for and add as stops, routes, styles, stickers, the text and notes you
-            write, and any <strong>photos you upload</strong>. Photos are stored inside the design they belong to. Your design
+            write, and any <strong>photos you upload</strong>. When you add a photo it is stored on our servers, so the map can link to it. It is kept while a saved map, an order or your map in progress uses it, and deleted within 90 days once none does. Your design
             in progress is autosaved in your own browser. A copy is stored on our servers when you save it to your account or
             go to checkout.
           </p>

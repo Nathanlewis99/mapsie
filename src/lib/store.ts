@@ -69,6 +69,8 @@ interface EditorState {
   addSticker: (s: Omit<Sticker, "id">) => void;
   updateSticker: (id: string, patch: Partial<Sticker>, key?: string) => void;
   removeSticker: (id: string) => void;
+  /** A photo now kept on our side: swap its data for the link everywhere (also in undo), with no undo step of its own. */
+  swapPhotoSrc: (from: string, to: string) => void;
   select: (id: string | null) => void;
   selectLabel: (stopId: string | null) => void;
   requestFit: () => void;
@@ -204,6 +206,11 @@ export const useEditor = create<EditorState>()(
         },
         updateSticker: (id, patch, key) =>
           commit((d) => ({ ...d, stickers: d.stickers.map((x) => (x.id === id ? { ...x, ...patch } : x)) }), key),
+        swapPhotoSrc: (from, to) => {
+          const fix = <T extends Snapshot>(d: T): T => (d.stickers.some((x) => x.src === from) ? { ...d, stickers: d.stickers.map((x) => (x.src === from ? { ...x, src: to } : x)) } : d);
+          const { design, past, future } = get();
+          set({ design: fix(design), past: past.map(fix), future: future.map(fix) });
+        },
         removeSticker: (id) =>
           commit((d) => ({ ...d, stickers: d.stickers.filter((x) => x.id !== id) }), "edit", {
             selectedSticker: get().selectedSticker === id ? null : get().selectedSticker,

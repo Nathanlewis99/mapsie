@@ -193,7 +193,17 @@ export default function Poster({ design, width, editable = false, print, selecte
           />
         )}
         {design.theme.details?.compass && (
-          <Compass u={u} ink={c.ink} accent={c.accent} paper={c.paper} variant={design.theme.details.compassStyle} corner={design.theme.details.compassCorner} />
+          <Compass
+            u={u}
+            ink={c.ink}
+            accent={c.accent}
+            paper={c.paper}
+            variant={design.theme.details.compassStyle}
+            corner={design.theme.details.compassCorner}
+            at={design.theme.details.compassAt}
+            // In the designer: drag it anywhere on the map; a tap opens its settings.
+            onMove={editable && !print ? handlers?.onCompassMove : undefined}
+          />
         )}
       </div>
 
@@ -295,12 +305,15 @@ function Cartouche({ kind, u, ink, paper }: { kind: "plaque" | "scroll" | "oval"
 }
 
 /** Compass roses for the corner of the map, in a few styles. */
-export function Compass({ u, ink, accent, paper, variant = "classic", corner = "br", size = 11, inline = false }: {
-  u: number; ink: string; accent: string; paper: string; variant?: CompassStyle; corner?: "br" | "bl" | "tr" | "tl"; size?: number; inline?: boolean;
+export function Compass({ u, ink, accent, paper, variant = "classic", corner = "br", at, onMove, size = 11, inline = false }: {
+  u: number; ink: string; accent: string; paper: string; variant?: CompassStyle; corner?: "br" | "bl" | "tr" | "tl"; at?: [number, number];
+  onMove?: (at: [number, number]) => void; size?: number; inline?: boolean;
 }) {
-  const pos = inline
+  const pos: React.CSSProperties = inline
     ? { width: "100%", height: "100%" }
-    : { [corner[1] === "r" ? "right" : "left"]: u * 3, [corner[0] === "b" ? "bottom" : "top"]: u * 3, width: u * size, height: u * size };
+    : at
+      ? { left: `${at[0] * 100}%`, top: `${at[1] * 100}%`, width: u * size, height: u * size, transform: "translate(-50%, -50%)" }
+      : { [corner[1] === "r" ? "right" : "left"]: u * 3, [corner[0] === "b" ? "bottom" : "top"]: u * 3, width: u * size, height: u * size };
   const serif = { fontFamily: "var(--f-playfair), serif" };
   const N = (y: number, fs = 13) => <text y={y} textAnchor="middle" fontSize={fs} fontWeight="700" fill={ink} style={serif}>N</text>;
   const half = (a: number, len: number, w: number, fill: string, op = 1) => (
@@ -373,10 +386,51 @@ export function Compass({ u, ink, accent, paper, variant = "classic", corner = "
     );
   }
   return (
-    <svg viewBox="-60 -62 120 120" className={inline ? "" : "absolute pointer-events-none"} style={pos}>
+    <svg
+      viewBox="-60 -62 120 120"
+      className={inline ? "" : onMove ? "absolute pointer-events-auto cursor-move touch-none hover:outline-dashed hover:outline-2 hover:outline-offset-2 hover:outline-coral/60 rounded-full" : "absolute pointer-events-none"}
+      style={pos}
+      onPointerDown={onMove ? compassDrag(onMove) : undefined}
+    >
+      {onMove && <title>Drag to move the compass</title>}
       {body}
     </svg>
   );
+}
+
+/**
+ * Pointer drag for the compass: anywhere on the map, kept wholly inside it. Moves live, saves on release
+ * (its centre as a share of the map's size, so it lands in the same spot at every print size).
+ * A tap without a drag opens the compass settings.
+ */
+function compassDrag(done: (at: [number, number]) => void) {
+  return (e: React.PointerEvent<SVGSVGElement>) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const el = e.currentTarget;
+    const box = el.parentElement!.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const c0 = [(r.left + r.width / 2 - box.left) / box.width, (r.top + r.height / 2 - box.top) / box.height];
+    const half = [r.width / 2 / box.width, r.height / 2 / box.height];
+    const x0 = e.clientX, y0 = e.clientY;
+    let at: [number, number] = [c0[0], c0[1]];
+    let moved = false;
+    const clamp = (v: number, h: number) => Math.min(1 - h, Math.max(h, v));
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
+      moved = true;
+      at = [clamp(c0[0] + (ev.clientX - x0) / box.width, half[0]), clamp(c0[1] + (ev.clientY - y0) / box.height, half[1])];
+      Object.assign(el.style, { left: `${at[0] * 100}%`, top: `${at[1] * 100}%`, right: "auto", bottom: "auto", transform: "translate(-50%, -50%)" });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (moved) done([Math.round(at[0] * 10000) / 10000, Math.round(at[1] * 10000) / 10000]);
+      else window.dispatchEvent(new CustomEvent("mapsie-open-section", { detail: "style-extras" }));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
 }
 
 /** Pointer drag for the title block or subtitle. Moves live, saves on release. */

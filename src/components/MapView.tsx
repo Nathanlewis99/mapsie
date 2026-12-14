@@ -34,6 +34,8 @@ export interface MapHandlers {
   onDropSticker?: (src: string, lng: number, lat: number) => void;
   /** The title block or subtitle was dragged to a new spot (% of poster width). */
   onTextMove?: (which: "title" | "subtitle", offset: [number, number]) => void;
+  /** The compass was dragged to a new spot (its centre, as a share of the map's width and height). */
+  onCompassMove?: (at: [number, number]) => void;
 }
 
 interface Props {
@@ -276,7 +278,8 @@ export default function MapView(props: Props) {
   );
 
   // --- restyle when the theme changes
-  const themeKey = JSON.stringify(design.theme);
+  // The compass sits over the map (Poster), not in its style: moving it mustn't redraw the map.
+  const themeKey = JSON.stringify({ ...design.theme, details: { ...design.theme.details, compassStyle: undefined, compassCorner: undefined, compassAt: undefined, compass: undefined } });
   useEffect(() => {
     const m = map.current;
     if (!m) return;

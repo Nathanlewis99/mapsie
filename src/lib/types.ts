@@ -113,6 +113,8 @@ export interface MapDetails {
   compass: boolean; // compass rose
   compassStyle?: CompassStyle;
   compassCorner?: "br" | "bl" | "tr" | "tl";
+  /** Where it was dragged to: its centre, as a share of the map's width and height. Overrides the corner. */
+  compassAt?: [number, number];
   /** A small overview map of the whole country (or countries) with the route on it. */
   inset?: boolean;
   insetCorner?: "br" | "bl" | "tr" | "tl";

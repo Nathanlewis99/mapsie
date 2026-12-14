@@ -10,7 +10,7 @@ import EmailDesign from "./EmailDesign";
 import SaveOffer from "./SaveOffer";
 import ExitPoll from "./ExitPoll";
 import StickerEditor from "./StickerEditor";
-import { countdown, myOffer, type MyOffer } from "@/lib/offers";
+import { countdown, fromMeta, myOffer, rememberOffer, XMAS_UNLOCK, xmasUnlockOn, type MyOffer } from "@/lib/offers";
 import { adEvent } from "@/lib/adTrack";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { nanoid } from "nanoid";
@@ -812,6 +812,32 @@ export default function Editor() {
     const t = setInterval(() => (setOffer(myOffer()), tickOffer((n) => n + 1)), 1000);
     return () => clearInterval(t);
   }, []);
+  // Christmas: visitors from our Facebook and Instagram ads unlock 10% off with their first place (XMAS_UNLOCK).
+  // Asked for on the start cards (or a chip when they're closed); applied for them at checkout.
+  const [unlock, setUnlock] = useState<"off" | "locked" | "done">("off");
+  useEffect(() => {
+    if (etsy || partnerMe || !xmasUnlockOn() || !fromMeta(location.search)) return setUnlock("off");
+    setUnlock((u) => (u === "done" || myOffer()?.code === XMAS_UNLOCK.code ? "done" : "locked"));
+  }, [etsy, partnerMe]);
+  useEffect(() => {
+    if (unlock === "locked") track("unlock_shown");
+  }, [unlock]);
+  useEffect(() => {
+    // Their own place: any stop on a map that isn't our untouched example.
+    if (unlock !== "locked" || !design.stops.length || exId) return;
+    rememberOffer({ code: XMAS_UNLOCK.code, pct: XMAS_UNLOCK.pct, expiresAt: XMAS_UNLOCK.ends });
+    setOffer(myOffer());
+    setUnlock("done");
+    track("unlock_done");
+    setToast(`🎉 ${XMAS_UNLOCK.pct}% off unlocked! It comes off at checkout, until ${XMAS_UNLOCK.until}.`);
+  }, [unlock, design.stops.length, exId]);
+  const startCard = (design.stops.length === 0 && !startHidden) || (!!ex && !cardHidden && !exWarn);
+  const unlockTap = () => (track("unlock_tap"), exId ? makeItYours("search") : startWith("search"));
+  const unlockLine = unlock === "locked" && (
+    <p className="mt-2 rounded-xl bg-coral/10 px-3 py-1.5 text-xs font-extrabold text-coral-dark">
+      🎁 Add your first place and get {XMAS_UNLOCK.pct}% off your print · until {XMAS_UNLOCK.until}
+    </p>
+  );
   // Why people leave: what they'd done when the tab closed or went to the background.
   const leaveRef = useRef<Record<string, string | number | boolean>>({});
   leaveRef.current = { page: "editor", loadSec: Math.round(performance.now() / 1000), drawn: !!(typeof window !== "undefined" && (window as unknown as { __MAPSIE_DRAWN?: boolean }).__MAPSIE_DRAWN), stops: design.stops.length, stickers: design.stickers.length, tab, offer: !!offer, ordering: busy === "order", example: exId ?? "" };
@@ -966,6 +992,11 @@ export default function Editor() {
               ))}
             </select>
           </label>
+          {unlock === "locked" && !offer && !startCard && (
+            <button onClick={unlockTap} className="ml-1 hidden sm:inline rounded-full border-2 border-coral/40 bg-white px-2.5 py-1 text-xs font-extrabold text-coral-dark whitespace-nowrap hover:border-coral">
+              🎁 Add a place → {XMAS_UNLOCK.pct}% off
+            </button>
+          )}
           {offer && !etsy && (
             <span title={`${offer.pct}% off with ${offer.code}, applied at checkout`} className="ml-1 hidden sm:inline rounded-full bg-coral/15 px-2 py-1 text-xs font-extrabold text-coral-dark tabular-nums whitespace-nowrap">
               −{offer.pct}% ⏱️ {countdown(offer)}
@@ -1054,6 +1085,7 @@ export default function Editor() {
                   onLabelSelect: (id) => (setSelectedLeg(null), store.selectLabel(id)),
                   onLabelChange: (id, patch) => store.updateStop(id, patch),
                   onTextMove: (which, o) => store.set({ text: { ...useEditor.getState().design.text, [which === "title" ? "titleOffset" : "subtitleOffset"]: o } }),
+                  onCompassMove: (at) => store.setTheme({ details: { ...useEditor.getState().design.theme.details, compassAt: at } }),
                   onDropSticker: (payload, lng, lat) => {
                     if (payload.startsWith("orig:")) {
                       const { style, palette } = design.originals;
@@ -1426,6 +1458,7 @@ export default function Editor() {
             <div className="absolute inset-x-3 top-1/2 -translate-y-1/2 z-10 mx-auto max-w-sm rounded-3xl bg-white/95 backdrop-blur p-5 shadow-2xl text-center">
               <div className="font-display text-xl sm:text-2xl font-extrabold">Where did you go?</div>
               <p className="mt-1 text-sm text-ink/60">Add your stops and we&apos;ll draw your route. It takes about a minute.</p>
+              {unlockLine}
               <div className="mt-4 grid gap-2">
                 <button className="rounded-full bg-coral px-5 py-3 font-extrabold text-white shadow-lg shadow-coral/30" onClick={() => startWith("describe")}>✨ Describe your trip</button>
                 <button className="rounded-full border-2 border-ink/15 px-5 py-2.5 font-extrabold" onClick={() => startWith("search")}>📍 Add your first stop</button>
@@ -1442,6 +1475,7 @@ export default function Editor() {
                   ? `This one is our example, ${ex.shows}. Type your city, town or village and we'll redraw it.`
                   : `This one is our example, ${ex.shows}. Swap in your own trip${ex.keepStyle ? " and keep the style" : ""}: it takes about a minute.`}
               </p>
+              {unlockLine}
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button className="rounded-full bg-coral px-3 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-coral/30" onClick={() => makeItYours(ex.kind === "city" ? "search" : "describe")}>
                   {ex.kind === "city" ? "📍 Type my city" : "✨ Describe my trip"}
@@ -1576,6 +1610,11 @@ export default function Editor() {
             setToast("Sent! Check your inbox for the link to your map.");
           }}
         />
+      )}
+      {unlock === "locked" && !offer && !startCard && (
+        <button onClick={unlockTap} className="sm:hidden fixed right-3 top-[64px] z-30 rounded-full border-2 border-coral bg-white px-3 py-1 text-xs font-extrabold text-coral-dark shadow-lg">
+          🎁 Add a place → {XMAS_UNLOCK.pct}% off
+        </button>
       )}
       {offer && !etsy && (
         // On phones the header is full, so the countdown sits just under it.

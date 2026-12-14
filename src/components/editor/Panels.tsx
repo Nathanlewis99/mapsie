@@ -846,13 +846,13 @@ export function StylePanel() {
               {([["tl", "↖"], ["tr", "↗"], ["bl", "↙"], ["br", "↘"]] as const).map(([c, icon]) => (
                 <button
                   key={c}
-                  onClick={() => setTheme({ details: { ...t.details, compassCorner: c } })}
-                  className={`rounded-full border-2 px-2.5 py-0.5 ${(t.details.compassCorner ?? "br") === c ? "border-coral bg-white" : "border-ink/10"}`}
+                  onClick={() => setTheme({ details: { ...t.details, compassCorner: c, compassAt: undefined } })}
+                  className={`rounded-full border-2 px-2.5 py-0.5 ${!t.details.compassAt && (t.details.compassCorner ?? "br") === c ? "border-coral bg-white" : "border-ink/10"}`}
                 >
                   {icon}
                 </button>
               ))}
-              <span className="self-center text-ink/50 ml-1">corner</span>
+              <span className="self-center text-ink/50 ml-1">{t.details.compassAt ? "back to a corner, or drag it on the map" : "corner, or drag it on the map"}</span>
             </div>
           </div>
         )}

@@ -66,9 +66,29 @@ export default function Checkout({ design: saved }: { design: Design }) {
     const t = setInterval(check, 1000);
     return () => clearInterval(t);
   }, []);
-  // Admin test order at cost (?test=TEST-XXXXXXXX): the server checks it's an admin with 2FA and prices it.
-  const [testCode, setTestCode] = useState("");
-  useEffect(() => setTestCode(new URLSearchParams(location.search).get("test")?.trim().toUpperCase() ?? ""), []);
+  // A code typed into "Have a code?": an admin at-cost code (priced by the server, admin with 2FA only)
+  // or a Stripe promotion code (applied on the payment page). ?test=CODE fills it in too.
+  const [code, setCode] = useState<{ code: string; kind: "cost" | "promo" } | null>(null);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeText, setCodeText] = useState("");
+  const [codeErr, setCodeErr] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
+  const applyCode = async (text: string) => {
+    if (!text.trim()) return;
+    setCodeBusy(true);
+    setCodeErr("");
+    const r = await fetch("/api/checkout/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: text }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setCodeBusy(false);
+    if (!r?.ok) return setCodeErr(j.error ?? "Couldn't check that code. Please try again.");
+    setCode({ code: j.code, kind: j.kind });
+    setCodeOpen(false);
+    track("code_applied", { kind: j.kind });
+  };
+  useEffect(() => {
+    const t = new URLSearchParams(location.search).get("test");
+    if (t) (setCodeOpen(true), setCodeText(t), applyCode(t));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const paid = useRef(false);
   const leaveState = useRef<Record<string, string | number | boolean>>({});
   useEffect(() => trackLeave("checkout_leave", () => (paid.current ? { paid: true } : leaveState.current)), []);
@@ -111,7 +131,7 @@ export default function Checkout({ design: saved }: { design: Design }) {
     paid.current = true;
     setBusy(true);
     setErr("");
-    const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ designId: saved.id, email, shipping, region, options: opts, visitId: visitId(), attribution: attribution(), offerCode: testCode || offer?.code }) });
+    const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ designId: saved.id, email, shipping, region, options: opts, visitId: visitId(), attribution: attribution(), offerCode: code?.code || offer?.code, codeEntered: !!code }) });
     const j = await r.json();
     if (!r.ok) return (paid.current = false), setErr(j.error ?? "Something went wrong"), setBusy(false);
     window.location.href = j.url;
@@ -156,13 +176,36 @@ export default function Checkout({ design: saved }: { design: Design }) {
                 <div key={l.label} className="flex justify-between text-sm font-bold"><span>{l.label}</span><span>{money(region, l.amount)}</span></div>
               ))}
             </div>
-            {testCode ? (
-              <div className="mt-2 rounded-xl bg-ink/10 px-3 py-2 text-sm font-extrabold">🧪 Admin test order ({testCode}): charged at cost at payment</div>
+            {code ? (
+              <div className={`mt-2 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-extrabold ${code.kind === "cost" ? "bg-ink/10" : "bg-coral/10 text-coral-dark"}`}>
+                <span>{code.kind === "cost" ? `🧾 ${code.code}: charged at cost on the payment page` : `✓ ${code.code} applied: taken off on the payment page`}</span>
+                <button onClick={() => (setCode(null), setCodeText(""))} className="text-xs font-bold underline opacity-70 hover:opacity-100">Remove</button>
+              </div>
+            ) : codeOpen ? (
+              <form onSubmit={(e) => (e.preventDefault(), applyCode(codeText))} className="mt-2 space-y-1">
+                <div className="flex gap-2">
+                  <input
+                    autoFocus
+                    value={codeText}
+                    onChange={(e) => (setCodeText(e.target.value), setCodeErr(""))}
+                    placeholder="Code"
+                    aria-label="Discount or gift code"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    className="min-w-0 flex-1 rounded-xl border-2 border-ink/10 bg-white px-3 py-2 text-sm font-bold uppercase outline-none focus:border-coral"
+                  />
+                  <button disabled={codeBusy || !codeText.trim()} className="rounded-xl bg-ink px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{codeBusy ? "…" : "Apply"}</button>
+                </div>
+                {codeErr && <p className="text-xs font-bold text-red-600">{codeErr}</p>}
+              </form>
             ) : offer && (
               <div className="mt-2 flex justify-between rounded-xl bg-coral/10 px-3 py-2 text-sm font-extrabold text-coral-dark">
                 <span>⏱️ Your {offer.pct}% off ({offer.code}) is applied at payment</span>
                 <span className="tabular-nums"><OfferClock offer={offer} /></span>
               </div>
+            )}
+            {!code && !codeOpen && (
+              <button onClick={() => setCodeOpen(true)} className="mt-1 text-xs font-bold text-ink/50 underline hover:text-ink">Have a code?</button>
             )}
             <div className="pt-3 -mx-1 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="Size">
               {PRODUCTS.filter((x) => !x.more).map((x) => {
@@ -237,7 +280,7 @@ export default function Checkout({ design: saved }: { design: Design }) {
           </div>
           {err && <div className="text-coral-dark font-bold">{err}</div>}
           <button onClick={pay} disabled={busy || (digital && !digitalOk)} className="w-full rounded-full bg-coral py-4 text-lg font-extrabold text-white shadow-lg shadow-coral/30 hover:bg-coral-dark disabled:opacity-50">
-            {busy ? "One moment…" : `Pay ${money(region, total)}`}
+            {busy ? "One moment…" : code?.kind === "cost" ? "Pay at cost" : `Pay ${money(region, total)}`}
           </button>
           <p className="text-xs text-center text-ink/70 font-bold">{guarantee}</p>
           <p className="text-xs text-center text-ink/50 font-bold">Got a discount code or gift card? Add it on the next page.</p>
@@ -247,7 +290,7 @@ export default function Checkout({ design: saved }: { design: Design }) {
       {/* Phones: the price and Pay always in reach. */}
       <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-cream/95 backdrop-blur px-4 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
         <button onClick={payFromBar} disabled={busy} className="w-full rounded-full bg-coral py-3.5 text-lg font-extrabold text-white shadow-lg shadow-coral/30 disabled:opacity-50">
-          {busy ? "One moment…" : `Pay ${money(region, total)}`}
+          {busy ? "One moment…" : code?.kind === "cost" ? "Pay at cost" : `Pay ${money(region, total)}`}
         </button>
         <p className="mt-1 text-center text-[11px] font-bold text-ink/50 truncate">{digital ? "Emailed in minutes · Secure payment by Stripe" : `${ship.label} · ${ship.detail} · Free reprint if damaged`}</p>
       </div>

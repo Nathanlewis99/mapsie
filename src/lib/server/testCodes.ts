@@ -6,7 +6,7 @@ import { prodigiItem, SHIPPING, type PrintOptions, type RegionId, type ShippingI
 /**
  * Admin test codes: a real order at what it costs us (Prodigi's print and delivery, the VAT they add on
  * UK orders, and the card fee), to check the whole flow end to end. Each code works once, only for an
- * admin account that has passed 2FA. Not a Stripe promotion code: the price itself is set at checkout.
+ * signed-in admin account (an admin email the person has proved they own; 2FA isn't needed for this). Not a Stripe promotion code: the price itself is set at checkout.
  */
 const KEY = "admin-test-codes";
 type Codes = Record<string, { createdAt: string; note?: string; orderId?: string; usedAt?: string }>;

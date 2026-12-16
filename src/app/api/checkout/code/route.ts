@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { clientIp, limit, tooMany } from "@/lib/server/rateLimit";
 import { getSession } from "@/lib/server/auth";
-import { adminMfaValid } from "@/lib/session";
 import { liveCode } from "@/lib/server/offers";
 import { isTestCode, testCodeState } from "@/lib/server/testCodes";
 
@@ -17,7 +16,7 @@ export async function POST(req: Request) {
   if (!code) return NextResponse.json({ error: "Please enter a code." }, { status: 400 });
   if (isTestCode(code)) {
     const s = await getSession();
-    if (!s?.admin || !adminMfaValid(s)) return NextResponse.json({ error: "This code only works when you're signed in as an admin (with 2FA done in the last 12 hours)." }, { status: 403 });
+    if (!s?.admin) return NextResponse.json({ error: "This code only works when you're signed in with the admin account." }, { status: 403 });
     const state = await testCodeState(code);
     if (state !== "ok") return NextResponse.json({ error: state === "used" ? "This code has already been used." : "That code isn't valid." }, { status: 400 });
     return NextResponse.json({ code, kind: "cost" });

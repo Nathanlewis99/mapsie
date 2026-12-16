@@ -8,7 +8,6 @@ import { getDesign, saveDesign, saveOrder, type Order } from "@/lib/server/db";
 import { allowedOptions, describeOptions, FRAMES, GLAZES, getRegion, itemPrice, MOUNTS, PAPERS, PRODUCTS, SHIPPING, type PrintOptions, type RegionId, type ShippingId } from "@/lib/products";
 import { normalizeDesign } from "@/lib/types";
 import { currentUser, getSession } from "@/lib/server/auth";
-import { adminMfaValid } from "@/lib/session";
 import { atCost, isTestCode, testCodeState } from "@/lib/server/testCodes";
 import { partnerForCheckout } from "@/lib/server/partners";
 import { liveCode } from "@/lib/server/offers";
@@ -45,7 +44,7 @@ export async function POST(req: Request) {
   let test: { code: string; total: number } | null = null;
   if (isTestCode(code)) {
     const s = await getSession();
-    if (!s?.admin || !adminMfaValid(s)) return NextResponse.json({ error: "Test codes only work when you're signed in as an admin (with 2FA done in the last 12 hours)." }, { status: 403 });
+    if (!s?.admin) return NextResponse.json({ error: "Test codes only work when you're signed in with the admin account." }, { status: 403 });
     const state = await testCodeState(code);
     if (state !== "ok") return NextResponse.json({ error: state === "used" ? "This test code has already been used." : "That test code isn't valid." }, { status: 400 });
     const total = await atCost(design, region.id, ship.id, design.format === "digital");

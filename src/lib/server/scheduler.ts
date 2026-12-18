@@ -2,7 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { deleteOldErrors, deleteOldDesignEmails, deleteOldEvents, deleteUnorderedDesigns, deleteUnusedPhotos, listOrdersByStatus, listOrdersDueForPrint, rendersDir, updateOrder } from "./db";
 import { processPaidOrders, ROLE, sendToPrint } from "./fulfil";
-import { alertAdmin } from "./email";
+import { alertAdmin, sendOrderEmail } from "./email";
 import { publicUrl } from "./urls";
 import { getCosts, refreshCosts } from "./prodigiCosts";
 import { logError } from "./log";
@@ -38,9 +38,23 @@ async function cleanUp() {
   if (designs || files || photos) console.log(`[cleanup] removed ${designs} unordered designs, ${photos} unused photos, ${files} old print files`);
 }
 
-/** A render interrupted by a restart: put it back in the queue. Only one worker runs, so this is safe. */
+/**
+ * A render interrupted by a restart: put it back in the queue. Only one worker runs, so this is safe.
+ * Running out of memory kills the whole process, so the render's own lighter retry never runs: count
+ * the crashes, render lighter next time (fulfil.ts), and stop after three rather than crash forever
+ * (which would also hold up every other order).
+ */
 async function requeueInterrupted() {
-  for (const o of await listOrdersByStatus("rendering")) await updateOrder(o.id, { status: "paid" });
+  for (const o of await listOrdersByStatus("rendering")) {
+    const crashes = (o.renderCrashes ?? 0) + 1;
+    if (crashes < 3) {
+      await updateOrder(o.id, { status: "paid", renderCrashes: crashes });
+      continue;
+    }
+    await updateOrder(o.id, { status: "failed", renderCrashes: crashes, error: "The print file kept running out of memory (3 tries)" });
+    await alertAdmin(`Order ${o.id}: print file keeps running out of memory`, `The worker restarted 3 times while making the print file for order ${o.id}, so it has stopped trying.\n\nRetry it from the admin page once there's more memory (or lighter settings).`);
+    await sendOrderEmail(o.id, "delayed");
+  }
 }
 
 /**

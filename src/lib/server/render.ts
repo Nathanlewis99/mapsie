@@ -45,7 +45,10 @@ export async function renderDesign(design: Design, fileName: string, opts: Rende
   });
   try {
     // The viewport is only one strip tall; the poster's size doesn't depend on it.
-    const page = await browser.newPage({ viewport: { width: cssW, height: stripCss }, deviceScaleFactor: scale });
+    // Each shot is a few px taller than the step between them, so neighbouring strips overlap: device
+    // pixels don't divide evenly at this scale, and an exact fit left a hairline gap (white on the print).
+    const OVERLAP = 4;
+    const page = await browser.newPage({ viewport: { width: cssW, height: stripCss + OVERLAP }, deviceScaleFactor: scale });
     await page.addInitScript((max) => (window.__MAPSIE_GLMAX = max), glMax);
     const base = internalUrl();
     await page.goto(`${base}/print/${design.id}?t=${printToken(design.id)}`, { waitUntil: "networkidle", timeout: 300_000 });
@@ -65,7 +68,8 @@ export async function renderDesign(design: Design, fileName: string, opts: Rende
         return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       }, y);
       const shot = await page.screenshot({ type: "png", timeout: 300_000 });
-      const top = Math.round(y * scale);
+      // Floor: a strip starts at or above where the last one's pixels reach, never below it.
+      const top = Math.floor(y * scale);
       const h = Math.min((await sharp(shot).metadata()).height!, height - top);
       if (h <= 0) break;
       strips.push({ input: await sharp(shot).extract({ left: 0, top: 0, width, height: h }).toBuffer(), top, left: 0 });

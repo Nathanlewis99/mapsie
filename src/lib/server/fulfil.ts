@@ -74,7 +74,8 @@ async function renderOrder(order: Order) {
     const design = normalizeDesign(raw);
     let r;
     try {
-      r = await renderDesign(design, `${order.id}.png`);
+      // After a crash (out of memory), go straight to the lighter settings.
+      r = await renderDesign(design, `${order.id}.png`, order.renderCrashes ? FALLBACK : {});
     } catch (e) {
       // Usually memory pressure on a small machine: retry once with lighter settings.
       console.warn("[fulfil] render failed, retrying with lighter settings:", String(e).slice(0, 200));

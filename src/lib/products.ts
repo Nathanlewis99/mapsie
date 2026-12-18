@@ -133,7 +133,7 @@ export const MOUNTS: { id: MountId; label: string; color: string; prodigi?: stri
 const MOUNT_EXTRA = 0.2; // of the frame price
 
 export const GLAZES: { id: GlazeId; label: string; detail: string; extra: number; prodigi: string }[] = [
-  { id: "perspex", label: "Perspex", detail: "Light, clear and shatterproof, so it's safe to post and to hang.", extra: 0, prodigi: "Perspex" },
+  { id: "perspex", label: "Perspex", detail: "Light, clear and shatterproof, so it's safe to post and to hang.", extra: 0, prodigi: "Acrylic / Perspex" }, // Prodigi's exact value (it rejects "Perspex")
 ];
 // Prodigi only offers float glass and anti-reflective (moth-eye) glazing on inch-sized
 // frames, not A sizes, so every A-size frame uses Perspex.

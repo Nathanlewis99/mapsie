@@ -92,6 +92,7 @@ async function renderOrder(order: Order) {
     await logError("order.render", e, { orderId });
     await alertAdmin(`Order ${orderId}: print file failed`, `The print file for order ${orderId} couldn't be made.\n\n${String(e).slice(0, 1500)}\n\nRetry it from the admin page.`);
     await updateOrder(orderId, { status: "failed", error: String(e) });
+    await sendOrderEmail(orderId, "delayed"); // the customer hears too (once), not just us
   }
 }
 
@@ -117,5 +118,6 @@ export async function sendToPrint(orderId: string) {
     await logError("order.print", e, { orderId });
     await alertAdmin(`Order ${orderId}: couldn't send to the printer`, `Prodigi rejected or didn't accept order ${orderId}.\n\n${String(e).slice(0, 1500)}\n\nRetry it from the admin page.`);
     await updateOrder(orderId, { status: "failed", error: String(e) });
+    await sendOrderEmail(orderId, "delayed"); // the customer hears too (once), not just us
   }
 }

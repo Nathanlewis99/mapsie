@@ -27,7 +27,7 @@ describe("Prodigi SKUs", () => {
     expect(prodigiItem({ productId: "50x70", frame: "none", paper: "hge" }).sku).toBe("GLOBAL-HGE-20X28");
   });
   it("uses classic frames, with a mount when chosen", () => {
-    expect(prodigiItem({ productId: "a1", frame: "gold" })).toEqual({ sku: "GLOBAL-CFP-A1", attributes: { color: "gold", glaze: "Perspex" } });
+    expect(prodigiItem({ productId: "a1", frame: "gold" })).toEqual({ sku: "GLOBAL-CFP-A1", attributes: { color: "gold", glaze: "Acrylic / Perspex" } });
     expect(prodigiItem({ productId: "a4", frame: "darkgrey", mount: "white" }).sku).toBe("GLOBAL-CFPM-A4");
   });
   it("maps every frame to a Prodigi colour", () => {

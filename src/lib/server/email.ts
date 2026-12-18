@@ -46,7 +46,7 @@ export async function sendEmail(m: Email) {
 }
 
 /** Send an order email once only (callbacks and retries can repeat). Never throws. */
-export async function sendOrderEmail(orderId: string, kind: "confirmed" | "shipped" | "cancelled" | "delivered") {
+export async function sendOrderEmail(orderId: string, kind: "confirmed" | "shipped" | "cancelled" | "delivered" | "delayed") {
   try {
     const o = await getOrder(orderId);
     if (!o || o.emailsSent?.includes(kind)) return;
@@ -159,7 +159,7 @@ const TZ: Record<RegionId, { tz: string; label: string }> = {
 const clock = (iso: string, region: RegionId) =>
   `${new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ[region].tz })} ${TZ[region].label}`;
 
-async function build(o: Order, kind: "confirmed" | "shipped" | "cancelled" | "delivered"): Promise<Email> {
+async function build(o: Order, kind: "confirmed" | "shipped" | "cancelled" | "delivered" | "delayed"): Promise<Email> {
   const raw = await getDesign(o.designId);
   const d = raw ? normalizeDesign(raw) : null;
   const what = `${(o.copies ?? 1) > 1 ? `${o.copies} × ` : ""}${d ? `“${d.title}”, ${describeOptions(d)}` : "your map print"}`;
@@ -208,6 +208,17 @@ async function build(o: Order, kind: "confirmed" | "shipped" | "cancelled" | "de
       `Order ${o.id} · ${total}`,
     ].filter(Boolean);
     return page(o.email, `Your Mapsie order ${o.id}`, "Thank you! 🎉", lines, { label: "View your order", href: link });
+  }
+  if (kind === "delayed") {
+    // Their order hit a problem on our side (the print file, or handing it to the printer). Sent once.
+    const lines = [
+      hi,
+      `There's a hold-up with your order: ${what} hasn't gone to ${o.digital ? "you" : "print"} yet because of a problem on our side.`,
+      "We've been alerted and we're sorting it out. You don't need to do anything.",
+      o.digital ? "We'll email your download link as soon as it's ready." : "We'll email you as soon as it's on its way. If for any reason we can't print it, we'll refund you in full.",
+      `Order ${o.id}`,
+    ];
+    return page(o.email, `Your Mapsie order ${o.id}: a short delay`, "A short delay, sorry", lines, { label: "View your order", href: link });
   }
   if (kind === "shipped") {
     const s = o.shipments?.[0];

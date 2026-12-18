@@ -7,6 +7,7 @@ import { publicUrl } from "./urls";
 import { getCosts, refreshCosts } from "./prodigiCosts";
 import { logError } from "./log";
 import { etsyJob } from "./etsy";
+import { watchProdigiCatalogue } from "./prodigiCheck";
 
 // Background jobs, started once when the server boots (see src/instrumentation.ts).
 // State lives in the database, so nothing is lost if the server restarts.
@@ -113,6 +114,11 @@ export function startScheduler() {
   setInterval(safe(cleanUp, "cleanup"), 6 * 3600_000);
   // Prodigi's prices, once a day (also spots their promotions: see prodigiCosts.ts).
   setInterval(safe(refreshCosts, "costs"), 24 * 3600_000);
+  // Everything we sell still matches Prodigi's catalogue (a renamed option would fail every such order).
+  if (ROLE !== "web") {
+    setInterval(safe(watchProdigiCatalogue, "prodigi-check"), 24 * 3600_000);
+    setTimeout(safe(watchProdigiCatalogue, "prodigi-check"), 180_000);
+  }
   setTimeout(safe(async () => { if (!(await getCosts())) await refreshCosts(); }, "costs"), 120_000);
   setTimeout(safe(sendDueOrders, "print-queue"), 5_000);
   setTimeout(safe(cleanUp, "cleanup"), 60_000);

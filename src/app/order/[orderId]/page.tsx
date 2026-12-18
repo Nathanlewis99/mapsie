@@ -124,7 +124,7 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
 
       {o?.status === "failed" ? (
         <div className="rounded-2xl bg-coral/10 p-4 font-bold text-coral-dark">
-          Something went wrong preparing your print. We&apos;ve been notified and will sort it out. Questions? {COMPANY.supportEmail}
+          There&apos;s a hold-up with your order on our side. We&apos;ve been alerted and are sorting it out, and we&apos;ve emailed you. You don&apos;t need to do anything: we&apos;ll email when it&apos;s on its way, and if we can&apos;t print it you&apos;ll get a full refund. Questions? {COMPANY.supportEmail}
         </div>
       ) : (
         <ol className="space-y-3">

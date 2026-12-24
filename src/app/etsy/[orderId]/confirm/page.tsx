@@ -23,7 +23,7 @@ export default async function Confirm({ params, searchParams }: { params: Promis
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex items-center justify-between">
-        <Link href="/" className="font-display text-2xl font-extrabold"><Logo /></Link>
+        <div className="font-display text-2xl font-extrabold"><Logo /></div>
         <Link href={`/create?etsy=${orderId}&k=${k}`} className="text-sm font-bold text-ink/60 hover:text-ink">← Back to editing</Link>
       </div>
       <div className="grid gap-8 md:grid-cols-[1fr_380px] items-start">

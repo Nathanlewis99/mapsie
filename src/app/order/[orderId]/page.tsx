@@ -116,7 +116,8 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
 
   return (
     <main className="max-w-xl mx-auto px-6 py-14 space-y-8">
-      <Link href="/" className="font-display text-2xl font-extrabold"><Logo /></Link>
+      {/* Etsy buyers aren't sent into the shop from here: their purchase belongs to Etsy */}
+      {o?.etsy ? <div className="font-display text-2xl font-extrabold"><Logo /></div> : <Link href="/" className="font-display text-2xl font-extrabold"><Logo /></Link>}
       <div>
         <h1 className="font-display text-4xl font-extrabold">Thank you! 🎉</h1>
         <p className="text-ink/60 mt-2">Order <b>{orderId}</b>. {o?.digital ? "We'll email you the download link too." : "We'll email you when it ships."}</p>

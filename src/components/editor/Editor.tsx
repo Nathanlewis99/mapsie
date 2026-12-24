@@ -993,17 +993,18 @@ export default function Editor() {
               <Icon name="wall" />
               <span className="hidden lg:inline">On the wall</span>
             </button>
-            <button title="Share a link" className={textBtn.replace("inline-flex", "hidden sm:inline-flex")} onClick={share} disabled={!!busy || !design.stops.length}>
+            {/* Etsy preview: no share page or account (both lead into the shop); "Save my design" keeps it */}
+            {!etsyTry && <button title="Share a link" className={textBtn.replace("inline-flex", "hidden sm:inline-flex")} onClick={share} disabled={!!busy || !design.stops.length}>
               <Icon name="share" />
               <span className="hidden lg:inline">{busy === "share" ? "Sharing…" : "Share"}</span>
-            </button>
+            </button>}
             {!etsy && !etsyTry && (
               <button title="Email this design to yourself" className={textBtn.replace("inline-flex", "hidden sm:inline-flex")} onClick={() => setEmailOpen(true)} disabled={!design.stops.length}>
                 <span aria-hidden className="text-base leading-none">✉️</span>
                 <span className="hidden lg:inline">Email me</span>
               </button>
             )}
-            <button
+            {!etsyTry && <button
               title={savedId && !dirty ? "Saved to your account" : me?.user ? "Save to your account" : "Sign in to save"}
               className={`${textBtn} ${savedId && !dirty ? "!opacity-100 text-coral-dark" : ""}`}
               onClick={save}
@@ -1011,7 +1012,7 @@ export default function Editor() {
             >
               <Icon name="heart" className={savedId && !dirty ? "text-coral fill-coral" : ""} />
               <span className="hidden lg:inline">{busy === "save" ? "Saving…" : savedId && !dirty ? "Saved" : "Save"}</span>
-            </button>
+            </button>}
             {partnerMe && (
               <button title={`Save this map to ${partnerMe.name}'s partner account`} className={`${textBtn} !opacity-100 text-coral-dark`} onClick={saveToPartner} disabled={busy === "partner" || !design.stops.length}>
                 <span aria-hidden className="text-base leading-none">🏷️</span>

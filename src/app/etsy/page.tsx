@@ -1,4 +1,3 @@
-import Link from "next/link";
 import Logo from "@/components/Logo";
 import LookupForm from "./LookupForm";
 
@@ -8,7 +7,7 @@ export default function EtsyStart() {
   return (
     <main className="min-h-dvh grid place-items-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
-        <Link href="/" className="font-display text-3xl font-extrabold block text-center"><Logo /></Link>
+        <div className="font-display text-3xl font-extrabold block text-center"><Logo /></div>
         <div className="rounded-3xl bg-white p-7 shadow-sm space-y-5">
           <div>
             <h1 className="font-display text-3xl font-extrabold">Bought your map on Etsy?</h1>

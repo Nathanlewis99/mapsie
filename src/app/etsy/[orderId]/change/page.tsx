@@ -19,7 +19,7 @@ export default async function Change({ params, searchParams }: { params: Promise
   return (
     <main className="max-w-xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex items-center justify-between">
-        <Link href="/" className="font-display text-2xl font-extrabold"><Logo /></Link>
+        <div className="font-display text-2xl font-extrabold"><Logo /></div>
         <Link href={`/create?etsy=${orderId}&k=${k}${d ? `&d=${d}` : ""}`} className="text-sm font-bold text-ink/60 hover:text-ink">← Back to my map</Link>
       </div>
       <div>

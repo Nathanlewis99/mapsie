@@ -20,7 +20,7 @@ export default async function EtsyOrder({ params, searchParams }: { params: Prom
   return (
     <main className="min-h-dvh grid place-items-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
-        <Link href="/" className="font-display text-3xl font-extrabold block text-center"><Logo /></Link>
+        <div className="font-display text-3xl font-extrabold block text-center"><Logo /></div>
         <div className="rounded-3xl bg-white p-7 shadow-sm space-y-5">
           <div>
             <h1 className="font-display text-3xl font-extrabold">Let&apos;s design your map</h1>

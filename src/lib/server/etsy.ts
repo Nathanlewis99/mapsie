@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { claimOrder, getKv, getOrder, listOrders, listOrdersByStatus, putKv, saveOrder, updateOrder, type Address, type Order } from "./db";
+import { claimOrder, getDesign, getKv, getOrder, listOrders, listOrdersByStatus, putKv, saveOrder, updateOrder, type Address, type Order } from "./db";
 import { FRAMES, PRODUCTS, type RegionId } from "../products";
-import { printFromSku, SWAP_CODE } from "../etsyOptions";
+import { printFromSku, SWAP_CODE, TRY_ALPHABET, TRY_CODE } from "../etsyOptions";
 import type { MountId, PaperId } from "../types";
 import { publicUrl } from "./urls";
 import { logError } from "./log";
@@ -213,6 +213,11 @@ export async function importReceipt(r: Receipt): Promise<number> {
       };
       const swapped = await findSwap(order, (t.variations ?? []).map((v) => `${v.formatted_name ?? ""} ${v.formatted_value ?? ""}`).join(" "));
       if (swapped) order.etsy = { ...order.etsy!, replaces: swapped.id, draftDesignId: swapped.etsy?.swap?.designId };
+      else {
+        // Designed before buying: the code in the personalisation box brings their map.
+        const tried = await findTryDesign((t.variations ?? []).map((v) => v.formatted_value ?? "").join(" "));
+        if (tried) order.etsy = { ...order.etsy!, draftDesignId: tried.designId, tryCode: tried.code };
+      }
       await saveOrder(order);
       made++;
       if (swapped) await finishSwap(swapped, order);
@@ -407,4 +412,36 @@ export async function remindEtsyRefunds() {
         : `Then press "Mark refunded" at ${publicUrl()}/admin/etsy.`),
   );
   return due.length;
+}
+
+// ---------------------------------------------------------------- design first, buy on Etsy
+// An Etsy shopper can design their map here before buying (/etsy/try): no prices, no
+// checkout, and the only way to buy is the Etsy listing. Saving gives them a code
+// (MAP-XXXXXX) for Etsy's personalisation box; when that order arrives, their design
+// is waiting on it. The purchase, and every payment, stays on Etsy.
+
+const tryKey = (code: string) => `etsy-try:${code}`;
+
+/** Save a design made before buying on Etsy; returns its code. */
+export async function saveTryDesign(designId: string) {
+  if (!(await getDesign(designId))) return null;
+  for (let i = 0; i < 5; i++) {
+    const bytes = randomBytes(6);
+    const code = "MAP-" + Array.from(bytes, (b) => TRY_ALPHABET[b % TRY_ALPHABET.length]).join("");
+    if (await getKv(tryKey(code))) continue;
+    await putKv(tryKey(code), { designId, at: new Date().toISOString() });
+    return code;
+  }
+  return null;
+}
+
+/** The design saved under a code, if the text holds one (case and the dash don't matter). */
+export async function findTryDesign(text: string): Promise<{ code: string; designId: string } | null> {
+  // "map please" looks like a code too, so try each one against the codes we've given out.
+  for (const m of (text ?? "").matchAll(TRY_CODE)) {
+    const code = `MAP-${m[1].toUpperCase()}`;
+    const hit = await getKv<{ designId: string }>(tryKey(code));
+    if (hit?.value?.designId) return { code, designId: hit.value.designId };
+  }
+  return null;
 }

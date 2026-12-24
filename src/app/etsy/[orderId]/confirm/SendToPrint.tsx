@@ -1,15 +1,18 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Design } from "@/lib/types";
 
 const FramedPoster = dynamic(() => import("@/components/FramedPoster"), { ssr: false });
 import { posterWidthFor } from "@/lib/frameSize";
 
 export function Preview({ design }: { design: Design }) {
+  // Fit a phone: the box's padding and the page's gutters take about 100px.
+  const [fit, setFit] = useState(460);
+  useEffect(() => setFit(Math.min(460, window.innerWidth - 110)), []);
   return (
-    <div className="grid place-items-center rounded-3xl bg-[radial-gradient(circle_at_30%_20%,#fff_0%,#f1e8da_70%)] p-8">
-      <FramedPoster design={design} width={Math.min(design.view.refWidth, posterWidthFor(design, 460))} />
+    <div className="grid place-items-center rounded-3xl bg-[radial-gradient(circle_at_30%_20%,#fff_0%,#f1e8da_70%)] p-4 sm:p-8">
+      <FramedPoster design={design} width={Math.min(design.view.refWidth, posterWidthFor(design, fit))} />
     </div>
   );
 }

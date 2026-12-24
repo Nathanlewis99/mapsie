@@ -95,6 +95,8 @@ export interface Order {
     /** This order replaced an earlier Etsy order (a switch); the design carries over. */
     replaces?: string;
     draftDesignId?: string;
+    /** The design-first code (MAP-XXXXXX) that brought a map designed before buying. */
+    tryCode?: string;
     /** This order was replaced by a newer one: refund it in full on Etsy. */
     replacedBy?: string;
     refundDue?: { amount: number; currency: string; since?: string };

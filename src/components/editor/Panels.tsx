@@ -33,6 +33,7 @@ import { merc, viewBox } from "@/lib/inset";
 import { insetLook } from "@/components/InsetMap";
 import { getRegion, REGIONS } from "@/lib/products";
 import PrintOptionsPicker from "@/components/PrintOptionsPicker";
+import { useEtsyTry } from "@/lib/etsyTry";
 import { Compass } from "@/components/Poster";
 import { stopSource, trackEach, trackSearch } from "@/lib/track";
 import SafeImg from "@/components/SafeImg";
@@ -1558,21 +1559,28 @@ export function TextPanel() {
 
 export function SizePanel() {
   const { design, set, region, setRegion } = useEditor();
+  const etsyTry = useEtsyTry();
   return (
     <div className="space-y-5">
-      <div>
-        <Label>Ship to</Label>
-        <Chips value={region} options={REGIONS.map((r) => ({ id: r.id, label: `${r.flag} ${r.label}` }))} onChange={setRegion} />
-      </div>
+      {!etsyTry && (
+        <div>
+          <Label>Ship to</Label>
+          <Chips value={region} options={REGIONS.map((r) => ({ id: r.id, label: `${r.flag} ${r.label}` }))} onChange={setRegion} />
+        </div>
+      )}
       <div>
         <Label>Orientation</Label>
         <Chips value={design.orientation} options={[{ id: "portrait", label: "▯ Portrait" }, { id: "landscape", label: "▭ Landscape" }]} onChange={(v) => set({ orientation: v })} />
       </div>
-      <PrintOptionsPicker value={{ ...design, format: design.format ?? "print" }} onChange={(patch) => set(patch)} region={region} sizeNote={(id) => sizeNote(design, id)} />
+      <PrintOptionsPicker value={{ ...design, format: design.format ?? "print" }} onChange={(patch) => set(patch)} region={region} sizeNote={(id) => sizeNote(design, id)} hidePrices={etsyTry} />
       <StopsCheck />
-      <p className="text-xs text-ink/50">
-        Printed and shipped by our print partner in {getRegion(region).label}. Free delivery, or express.
-      </p>
+      {etsyTry ? (
+        <p className="text-xs text-ink/50">You&apos;ll choose your size and frame again on Etsy when you buy. If it&apos;s different, your map adjusts to it.</p>
+      ) : (
+        <p className="text-xs text-ink/50">
+          Printed and shipped by our print partner in {getRegion(region).label}. Free delivery, or express.
+        </p>
+      )}
     </div>
   );
 }

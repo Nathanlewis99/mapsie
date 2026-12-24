@@ -4,6 +4,7 @@ import Logo from "@/components/Logo";
 import { getOrder, listOrdersByEtsyReceipt } from "@/lib/server/db";
 import { etsyToken, etsyTokenValid } from "@/lib/server/etsy";
 import { etsyPrintLabel } from "@/lib/etsyOptions";
+import ClaimCode from "./ClaimCode";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your Etsy map · Mapsie" };
@@ -31,7 +32,9 @@ export default async function EtsyOrder({ params, searchParams }: { params: Prom
           </div>
           {o.etsy.draftDesignId && (
             <div className="rounded-2xl bg-sea/10 px-4 py-3 text-sm">
-              Your print has been switched, and the map you started is waiting for you. We&apos;re refunding your first Etsy order in full.
+              {o.etsy.replaces
+                ? "Your print has been switched, and the map you started is waiting for you. We're refunding your first Etsy order in full."
+                : "The map you designed before buying is waiting for you. Check it, then press Send to print."}
             </div>
           )}
           <ol className="text-sm text-ink/70 space-y-1 list-decimal pl-5">
@@ -45,6 +48,7 @@ export default async function EtsyOrder({ params, searchParams }: { params: Prom
           >
             {o.etsy.draftDesignId ? "Carry on designing" : "Start designing"}
           </Link>
+          {!o.etsy.draftDesignId && <ClaimCode orderId={o.id} k={etsyToken(o.id)} />}
           {siblings.length > 1 && (
             <div className="text-sm">
               <div className="font-bold mb-1">The prints in this order</div>

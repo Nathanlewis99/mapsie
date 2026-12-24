@@ -74,3 +74,7 @@ export function etsyFinishFor(pr: EtsyPrint) {
 
 /** A switch code looks like MPS-7KQ2XD; buyers paste it into Etsy's personalisation box. */
 export const SWAP_CODE = /\bMPS-?([A-Z0-9]{6})\b/i;
+
+/** A design-first code looks like MAP-7KQ2XD: a map designed before buying, pasted into the personalisation box. */
+export const TRY_CODE = /\bMAP[-\s]?([A-HJ-NP-Z2-9]{6})\b/gi; // global: check each candidate
+export const TRY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

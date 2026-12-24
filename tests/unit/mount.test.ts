@@ -29,3 +29,19 @@ describe("mounted frames", () => {
     expect(isMounted({ frame: "black", mount: "white" })).toBe(true);
   });
 });
+
+import { SWAP_CODE, TRY_ALPHABET, TRY_CODE } from "@/lib/etsyOptions";
+describe("design-first Etsy codes", () => {
+  it("finds a code in the personalisation box, however it's typed", () => {
+    const codes = (t: string) => [...t.matchAll(TRY_CODE)].map((m) => m[1].toUpperCase());
+    expect(codes("me@example.com MAP-7KQ2XD")).toEqual(["7KQ2XD"]);
+    expect(codes("map 7kq2xd")).toEqual(["7KQ2XD"]);
+    expect(codes("Map please, map7kq2xd")).toEqual(["PLEASE", "7KQ2XD"]); // each is checked against saved codes
+    expect(codes("MAPSIE-A3-NONE")).toEqual([]);
+  });
+  it("never mixes up with switch codes, and avoids look-alike letters", () => {
+    expect(SWAP_CODE.exec("MAP-7KQ2XD")).toBeNull();
+    expect([..."MPS-7KQ2XD".matchAll(TRY_CODE)]).toEqual([]);
+    expect(TRY_ALPHABET).not.toMatch(/[01OI]/);
+  });
+});

@@ -15,6 +15,7 @@ import { adEvent } from "@/lib/adTrack";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { nanoid } from "nanoid";
 import Logo from "@/components/Logo";
+import { setEtsyTry, useEtsyTry } from "@/lib/etsyTry";
 import Icon from "@/components/Icon";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -182,6 +183,19 @@ export default function Editor() {
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
+  // Design first, buy on Etsy (lib/etsyTry.ts): an Etsy shopper trying it out before buying.
+  // No prices, offers, checkout or links into the shop; "Order" becomes "Save my design".
+  const etsyTry = useEtsyTry() && !etsy;
+  useEffect(() => {
+    if (params.get("etsytry") === null) return;
+    setEtsyTry(true);
+    track("etsy_try_start");
+    if (params.get("d") === null) router.replace("/create");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
+  useEffect(() => {
+    if (etsy) setEtsyTry(false); // a real Etsy order takes over
+  }, [etsy]);
   const leaveEtsy = () => {
     setEtsy(null);
     try {
@@ -636,6 +650,21 @@ export default function Editor() {
     setOffWarn(false);
     track("order_click");
     setBusy("order");
+    if (etsyTry) {
+      // Nothing to buy here: keep the design under a code for their Etsy order.
+      try {
+        const id = await saveSnapshot(design);
+        const r = await fetch("/api/etsy/try", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ designId: id }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.code) throw new Error(j.error);
+        track("etsy_try_save");
+        router.push(`/etsy/try/${j.code}`);
+      } catch {
+        setToast("Couldn't save your design, please try again.");
+        setBusy("");
+      }
+      return;
+    }
     try {
       const id = await saveSnapshot(design);
       router.push(etsy ? `/etsy/${etsy.id}/confirm?k=${encodeURIComponent(etsy.k)}&d=${id}` : `/checkout/${id}`);
@@ -706,7 +735,7 @@ export default function Editor() {
   // Back with an empty map (and no link telling us what to open)? Bring back their map.
   const [prev, setPrev] = useState<Design | null>(null);
   useEffect(() => {
-    const keys = ["saved", "product", "format", "partner", "template", "describe", "new", "d", "etsy"];
+    const keys = ["saved", "product", "format", "partner", "template", "describe", "new", "d", "etsy", "etsytry"];
     if (keys.some((k) => params.get(k) !== null)) return;
     const asked = adExample(new URLSearchParams(params.toString()));
     const here = useEditor.getState().design;
@@ -832,9 +861,9 @@ export default function Editor() {
   // Asked for on the start cards (or a chip when they're closed); applied for them at checkout.
   const [unlock, setUnlock] = useState<"off" | "locked" | "done">("off");
   useEffect(() => {
-    if (etsy || partnerMe || !xmasUnlockOn() || !fromMeta(location.search)) return setUnlock("off");
+    if (etsy || etsyTry || partnerMe || !xmasUnlockOn() || !fromMeta(location.search)) return setUnlock("off");
     setUnlock((u) => (u === "done" || myOffer()?.code === XMAS_UNLOCK.code ? "done" : "locked"));
-  }, [etsy, partnerMe]);
+  }, [etsy, etsyTry, partnerMe]);
   useEffect(() => {
     if (unlock === "locked") track("unlock_shown");
   }, [unlock]);
@@ -864,7 +893,7 @@ export default function Editor() {
   const [poll, setPoll] = useState(false);
   const pollBlocked = useRef(false);
   pollBlocked.current = saveOpen || emailOpen || wall || busy === "order";
-  const pollArmed = design.stops.length > 0 && !exId && !etsy && !partnerMe;
+  const pollArmed = design.stops.length > 0 && !exId && !etsy && !etsyTry && !partnerMe;
   useEffect(() => {
     if (!pollArmed) return;
     let seen = false;
@@ -899,7 +928,7 @@ export default function Editor() {
 
   // A gentle, one-time offer to email the design to people who've started a map but
   // haven't ordered after a few minutes (not for Etsy buyers, who've already paid).
-  const nudgeArmed = design.stops.length >= 2 && !etsy && !exId;
+  const nudgeArmed = design.stops.length >= 2 && !etsy && !etsyTry && !exId;
   useEffect(() => {
     if (!nudgeArmed) return;
     try {
@@ -946,7 +975,7 @@ export default function Editor() {
   return (
     <div className="h-dvh flex flex-col">
       <header className="flex items-center justify-between gap-3 px-3 sm:px-6 h-14 sm:h-16 land:h-12 border-b border-ink/10 bg-cream">
-        <Link href="/" className="font-display text-xl sm:text-2xl font-extrabold tracking-tight shrink-0">
+        <Link href={etsyTry ? "/etsy/try" : "/"} className="font-display text-xl sm:text-2xl font-extrabold tracking-tight shrink-0">
           <Logo />
         </Link>
         <div className="flex items-center gap-1 sm:gap-2 min-w-0">
@@ -968,7 +997,7 @@ export default function Editor() {
               <Icon name="share" />
               <span className="hidden lg:inline">{busy === "share" ? "Sharing…" : "Share"}</span>
             </button>
-            {!etsy && (
+            {!etsy && !etsyTry && (
               <button title="Email this design to yourself" className={textBtn.replace("inline-flex", "hidden sm:inline-flex")} onClick={() => setEmailOpen(true)} disabled={!design.stops.length}>
                 <span aria-hidden className="text-base leading-none">✉️</span>
                 <span className="hidden lg:inline">Email me</span>
@@ -1001,7 +1030,7 @@ export default function Editor() {
             </button>
           </div>
           <span className="w-px h-6 bg-ink/10 mx-1 sm:mx-2 hidden sm:block" />
-          <label className={`${etsy ? "hidden" : "hidden sm:flex"} items-center rounded-full border border-ink/15 pl-2 pr-1 h-9 text-sm font-semibold text-ink/70 hover:border-ink/30 cursor-pointer`} title="Where should we ship it? Prices and printing are local to each country.">
+          <label className={`${etsy || etsyTry ? "hidden" : "hidden sm:flex"} items-center rounded-full border border-ink/15 pl-2 pr-1 h-9 text-sm font-semibold text-ink/70 hover:border-ink/30 cursor-pointer`} title="Where should we ship it? Prices and printing are local to each country.">
             <select value={region} onChange={(e) => store.setRegion(e.target.value as typeof region)} aria-label="Ship to" className="bg-transparent outline-none cursor-pointer pr-1">
               {REGIONS.map((r) => (
                 <option key={r.id} value={r.id}>{r.flag} {r.id === "GB" ? "UK" : r.id}</option>
@@ -1013,7 +1042,7 @@ export default function Editor() {
               🎁 Add a place → {XMAS_UNLOCK.pct}% off
             </button>
           )}
-          {offer && !etsy && (
+          {offer && !etsy && !etsyTry && (
             <span title={`${offer.pct}% off with ${offer.code}, applied at checkout`} className="ml-1 hidden sm:inline rounded-full bg-coral/15 px-2 py-1 text-xs font-extrabold text-coral-dark tabular-nums whitespace-nowrap">
               −{offer.pct}% ⏱️ <OfferClock offer={offer} />
             </span>
@@ -1025,9 +1054,9 @@ export default function Editor() {
           >
             {busy === "order" ? (
               "Saving…"
-            ) : etsy ? (
+            ) : etsy || etsyTry ? (
               <>
-                <span>Send to print</span>
+                <span>{etsy ? "Send to print" : "Save my design"}</span>
                 <span aria-hidden className="transition group-hover:translate-x-0.5">→</span>
               </>
             ) : (
@@ -1040,7 +1069,7 @@ export default function Editor() {
               </>
             )}
           </button>
-          {me?.user ? (
+          {etsyTry ? null : me?.user ? (
             <Link href="/account" title="My account" className="ml-1 sm:ml-2 shrink-0">
               {me.user.picture ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -1058,6 +1087,14 @@ export default function Editor() {
           )}
         </div>
       </header>
+      {etsyTry && (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 bg-sea/10 border-b border-sea/20 text-sm">
+          <span>
+            🧡 <b>Designing before you buy on Etsy.</b> Try any style, stickers and size. When you&apos;re happy, press <b>Save my design</b> for your code.
+          </span>
+          <button onClick={() => (setEtsyTry(false), router.push("/etsy/try"))} className="text-xs font-bold text-ink/50 underline hover:text-ink">How it works</button>
+        </div>
+      )}
       {etsy && (
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 bg-sea/10 border-b border-sea/20 text-sm">
           <span>
@@ -1609,7 +1646,7 @@ export default function Editor() {
                 disabled={!!busy}
                 className="flex-1 rounded-full bg-coral py-2.5 text-sm font-extrabold text-white shadow-lg shadow-coral/30 disabled:opacity-50 whitespace-nowrap"
               >
-                {busy === "order" ? "Saving…" : etsy ? "Send to print →" : `Order · ${money(region, price)} →`}
+                {busy === "order" ? "Saving…" : etsy ? "Send to print →" : etsyTry ? "Save my design →" : `Order · ${money(region, price)} →`}
               </button>
             </div>
           )}
@@ -1632,7 +1669,7 @@ export default function Editor() {
           🎁 Add a place → {XMAS_UNLOCK.pct}% off
         </button>
       )}
-      {offer && !etsy && (
+      {offer && !etsy && !etsyTry && (
         // On phones the header is full, so the countdown sits just under it.
         <div className="sm:hidden fixed right-3 top-[64px] z-30 rounded-full bg-coral px-3 py-1 text-xs font-extrabold text-white shadow-lg tabular-nums pointer-events-none">
           {offer.pct}% off · ⏱️ <OfferClock offer={offer} />
@@ -1696,7 +1733,7 @@ export default function Editor() {
             <WallPreview design={design} />
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={() => { setWall(false); setTab("size"); }} className="rounded-full border-2 border-ink/15 px-5 py-2.5 font-bold">Change size or frame</button>
-              <button onClick={() => order()} className="rounded-full bg-coral px-5 py-2.5 font-extrabold text-white">{etsy ? "Send to print" : `Order · ${money(region, price)}`}</button>
+              <button onClick={() => order()} className="rounded-full bg-coral px-5 py-2.5 font-extrabold text-white">{etsy ? "Send to print" : etsyTry ? "Save my design" : `Order · ${money(region, price)}`}</button>
             </div>
           </div>
         </div>

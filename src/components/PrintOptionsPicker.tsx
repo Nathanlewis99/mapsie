@@ -12,7 +12,10 @@ export default function PrintOptionsPicker({
   region,
   showSizes = true,
   sizeNote,
+  hidePrices = false,
 }: {
+  /** Etsy shoppers designing before they buy: the price is Etsy's, so none here. */
+  hidePrices?: boolean;
   sizeNote?: (productId: string) => string | undefined;
   value: Required<PrintOptions>;
   onChange: (patch: Partial<PrintOptions>) => void;
@@ -34,7 +37,7 @@ export default function PrintOptionsPicker({
         {x.unframed && !digital && <span className="block text-[11px] font-bold text-ink/45">Poster only (no frame)</span>}
       </span>
       <span className="text-sm text-ink/50">{x.widthCm} × {x.heightCm} cm</span>
-      <span className="font-extrabold">{money(region, digital ? DIGITAL_PRICE[region] : x.price[region])}</span>
+      {!hidePrices && <span className="font-extrabold">{money(region, digital ? DIGITAL_PRICE[region] : x.price[region])}</span>}
     </button>
   );
   const framed = value.frame !== "none";
@@ -49,7 +52,7 @@ export default function PrintOptionsPicker({
         <div className="grid grid-cols-2 gap-2">
           {[
             { id: "print" as const, label: "Printed poster", note: "Printed, framed if you like, and delivered" },
-            { id: "digital" as const, label: "Digital file", note: `300 dpi PNG to print yourself · ${money(region, DIGITAL_PRICE[region])}` },
+            { id: "digital" as const, label: "Digital file", note: `300 dpi PNG to print yourself${hidePrices ? "" : ` · ${money(region, DIGITAL_PRICE[region])}`}` },
           ].map((f) => (
             <button key={f.id} onClick={() => onChange({ format: f.id })} className={`px-4 py-3 text-left ${card((value.format ?? "print") === f.id)}`}>
               <span className="font-bold block">{f.label}</span>
@@ -95,7 +98,7 @@ export default function PrintOptionsPicker({
                 {f.id !== "none" && <div className="w-full h-full bg-sand rounded-[1px]" />}
               </div>
               <div className="text-[11px] font-bold mt-1 leading-tight">{f.label}</div>
-              <div className="text-[11px] text-ink/50">{f.id === "none" ? "Rolled in a tube" : `+${money(region, fp)}`}</div>
+              <div className="text-[11px] text-ink/50">{f.id === "none" ? "Rolled in a tube" : hidePrices ? "" : `+${money(region, fp)}`}</div>
             </button>
           ))}
         </div>
@@ -129,7 +132,7 @@ export default function PrintOptionsPicker({
                     <span className="text-xs text-ink/50 block">{x.bestFor}</span>
                   )}
                 </span>
-                <span className="font-extrabold text-sm shrink-0">{x.extra ? `+${money(region, Math.round(p.price[region] * x.extra))}` : "Included"}</span>
+                <span className="font-extrabold text-sm shrink-0">{x.extra ? (hidePrices ? "" : `+${money(region, Math.round(p.price[region] * x.extra))}`) : "Included"}</span>
               </button>
             ))}
           </div>
@@ -147,7 +150,7 @@ export default function PrintOptionsPicker({
                     </div>
                   </div>
                   <div className="text-[11px] font-bold mt-1 leading-tight">{m.label}</div>
-                  <div className="text-[11px] text-ink/50">{m.id === "none" ? "—" : `+${money(region, Math.round(fp * 0.2))}`}</div>
+                  <div className="text-[11px] text-ink/50">{m.id === "none" ? "—" : hidePrices ? "" : `+${money(region, Math.round(fp * 0.2))}`}</div>
                 </button>
               ))}
             </div>
@@ -162,7 +165,7 @@ export default function PrintOptionsPicker({
                     <span className="font-bold block">{g.label}</span>
                     <span className="text-xs text-ink/50">{g.detail}</span>
                   </span>
-                  <span className="font-extrabold text-sm shrink-0">{g.extra ? `+${money(region, Math.round(fp * g.extra))}` : "Included"}</span>
+                  <span className="font-extrabold text-sm shrink-0">{g.extra ? (hidePrices ? "" : `+${money(region, Math.round(fp * g.extra))}`) : "Included"}</span>
                 </button>
               ))}
             </div>

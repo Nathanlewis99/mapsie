@@ -5,6 +5,7 @@ import { getDesign } from "@/lib/server/db";
 import { etsyListingUrl, findTryDesign } from "@/lib/server/etsy";
 import { normalizeDesign } from "@/lib/types";
 import { Preview } from "../../[orderId]/confirm/SendToPrint";
+import BuyOnEtsy from "./BuyOnEtsy";
 import CopyCode from "./CopyCode";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function EtsyTrySaved({ params }: { params: Promise<{ code:
   const raw0 = hit ? await getDesign(hit.designId) : null;
   if (!hit || !raw0) notFound();
   const design = normalizeDesign(raw0);
-  const listing = await etsyListingUrl();
+  const [main, us] = await Promise.all([etsyListingUrl(), etsyListingUrl("US")]);
   return (
     <main className="min-h-dvh px-4 py-10">
       <div className="mx-auto w-full max-w-3xl space-y-6">
@@ -39,13 +40,7 @@ export default async function EtsyTrySaved({ params }: { params: Promise<{ code:
               Choosing a different size or frame on Etsy is fine: your map adjusts to it, and you can tweak it before it&apos;s printed. Forgot the
               code? You can enter it on your order page after you buy.
             </p>
-            {listing ? (
-              <a href={listing} className="block w-full rounded-full bg-coral px-5 py-3 text-center font-extrabold text-white shadow-lg shadow-coral/30">
-                Buy on Etsy →
-              </a>
-            ) : (
-              <p className="text-sm font-bold">Go back to the listing on Etsy to buy it.</p>
-            )}
+            <BuyOnEtsy main={main} us={us} />
             <Link href={`/create?etsytry=1&d=${design.id}`} className="block text-center text-sm font-bold text-ink/60 underline hover:text-ink">
               Make changes
             </Link>

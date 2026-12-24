@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { saveTryDesign } from "@/lib/server/etsy";
+import { TRY_COOKIE, saveTryDesign } from "@/lib/server/etsy";
 import { clientIp, limit, sameOrigin, tooMany } from "@/lib/server/rateLimit";
 import { publicUrl } from "@/lib/server/urls";
 
@@ -11,5 +11,8 @@ export async function POST(req: Request) {
   const designId = typeof body?.designId === "string" ? body.designId.slice(0, 64) : "";
   const code = designId ? await saveTryDesign(designId) : null;
   if (!code) return NextResponse.json({ error: "We couldn't save your design. Please try again." }, { status: 400 });
-  return NextResponse.json({ code });
+  // Remembered in this browser (no account): the Etsy page offers it again when they come back.
+  const res = NextResponse.json({ code });
+  res.cookies.set(TRY_COOKIE, code, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 180 * 24 * 3600 });
+  return res;
 }

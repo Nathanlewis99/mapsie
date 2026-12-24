@@ -421,6 +421,8 @@ export async function remindEtsyRefunds() {
 // is waiting on it. The purchase, and every payment, stays on Etsy.
 
 const tryKey = (code: string) => `etsy-try:${code}`;
+/** The last code saved in a browser, so a returning shopper finds it again (no account). */
+export const TRY_COOKIE = "mapsie_etsy_try";
 
 /** Save a design made before buying on Etsy; returns its code. */
 export async function saveTryDesign(designId: string) {

@@ -81,6 +81,18 @@ export default function CookiesPage() {
               "90 days from your last change",
             ],
             [
+              <code key="n">mapsie_etsy_try</code>,
+              "Cookie",
+              "If you design your map before buying it on Etsy: the code of the map you saved, so it's offered to you again when you come back. No sign-up needed.",
+              "180 days",
+            ],
+            [
+              <code key="n">mapsie-etsy-try</code>,
+              "Session storage",
+              "Remembers you're designing before buying on Etsy, so prices and checkout stay hidden. Cleared when you close the tab.",
+              "Until you close the tab",
+            ],
+            [
               <code key="n">mapsie-previous</code>,
               "Local storage",
               "Keeps the map you were working on when a link starts a new one (an example trip or a shared map), so you can switch back.",

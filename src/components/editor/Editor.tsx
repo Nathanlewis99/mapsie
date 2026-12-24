@@ -735,7 +735,8 @@ export default function Editor() {
   // Back with an empty map (and no link telling us what to open)? Bring back their map.
   const [prev, setPrev] = useState<Design | null>(null);
   useEffect(() => {
-    const keys = ["saved", "product", "format", "partner", "template", "describe", "new", "d", "etsy", "etsytry"];
+    // (Not "etsytry": an Etsy shopper coming back gets their map back too, from the cookie copy.)
+    const keys = ["saved", "product", "format", "partner", "template", "describe", "new", "d", "etsy"];
     if (keys.some((k) => params.get(k) !== null)) return;
     const asked = adExample(new URLSearchParams(params.toString()));
     const here = useEditor.getState().design;

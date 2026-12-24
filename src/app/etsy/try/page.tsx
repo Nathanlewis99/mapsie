@@ -1,5 +1,7 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import { TRY_COOKIE, findTryDesign } from "@/lib/server/etsy";
 
 export const metadata = {
   title: "Design your map before you buy on Etsy · Mapsie",
@@ -8,7 +10,11 @@ export const metadata = {
 };
 
 /** Design first, buy on Etsy (lib/etsyTry.ts): where an Etsy shopper is sent before buying. */
-export default function EtsyTry() {
+export const dynamic = "force-dynamic";
+
+export default async function EtsyTry() {
+  // Back again? Their last saved design (remembered in this browser).
+  const saved = await findTryDesign((await cookies()).get(TRY_COOKIE)?.value ?? "");
   return (
     <main className="min-h-dvh grid place-items-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
@@ -27,9 +33,16 @@ export default function EtsyTry() {
             <li>Buy the map on Etsy and paste the code into the personalisation box.</li>
             <li>Your design is waiting on your order: check it and press <b>Send to print</b>.</li>
           </ol>
+          {saved && (
+            <div className="rounded-2xl bg-sea/10 px-4 py-3 text-sm">
+              Welcome back! Your saved map is <b>{saved.code}</b>.{" "}
+              <Link href={`/etsy/try/${saved.code}`} className="font-bold underline">See it and buy on Etsy</Link>
+            </div>
+          )}
           <Link href="/create?etsytry=1" className="block w-full rounded-full bg-coral px-5 py-3 text-center font-extrabold text-white shadow-lg shadow-coral/30">
-            Start designing
+            {saved ? "Carry on designing" : "Start designing"}
           </Link>
+          <p className="text-xs text-ink/50">No account needed: your map is kept in this browser while you work, so you can come back to it.</p>
         </div>
         <p className="text-[11px] text-ink/40 text-center">The term “Etsy” is a trademark of Etsy, Inc. This application uses the Etsy API but is not endorsed or certified by Etsy, Inc.</p>
       </div>

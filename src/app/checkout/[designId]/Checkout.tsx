@@ -14,6 +14,7 @@ import { countdown, myOffer, type MyOffer } from "@/lib/offers";
 import { adEvent } from "@/lib/adTrack";
 
 const FramedPoster = dynamic(() => import("@/components/FramedPoster"), { ssr: false });
+import { posterWidthFor } from "@/lib/frameSize";
 const WallPreview = dynamic(() => import("@/components/WallPreview"), { ssr: false });
 
 function storedRegion(): RegionId {
@@ -159,7 +160,7 @@ export default function Checkout({ design: saved }: { design: Design }) {
             <WallPreview key={`${opts.productId}-${opts.frame}-${opts.mount}`} design={design} />
           ) : (
             <div className="grid place-items-center rounded-3xl bg-sand/70 p-5 sm:p-8">
-              <FramedPoster key={`${opts.productId}-${opts.frame}-${opts.mount}`} design={design} width={Math.min(420, design.view.refWidth, phone ? Math.round(window.innerWidth * 0.62) : 420)} />
+              <FramedPoster key={`${opts.productId}-${opts.frame}-${opts.mount}`} design={design} width={Math.min(design.view.refWidth, posterWidthFor(design, Math.min(420, phone ? Math.round(window.innerWidth * 0.62) : 420)))} />
             </div>
           )}
         </div>

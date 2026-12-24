@@ -5,7 +5,7 @@ import { useId } from "react";
 import { VINTAGE_COLOURS } from "@/lib/originals";
 import StickerFilters from "./StickerFilters";
 import { DEFAULT_TEXT, type CompassStyle, type Design, type TextCase } from "@/lib/types";
-import { posterAspect } from "@/lib/products";
+import { designAspect } from "@/lib/products";
 import { fontBold, fontCss } from "@/lib/fonts";
 import { lookOf } from "@/lib/themes";
 import type { MapHandlers } from "./MapView";
@@ -33,7 +33,7 @@ interface Props {
 const TALL_TAILS = new Set(["pacifico", "vibes", "satisfy", "lobster", "dancing", "caveat", "kalam", "rocksalt", "marker"]);
 
 export default function Poster({ design, width, editable = false, print, selectedSticker, selectedLabel, fitRequest, handlers, onReady, frozen, renderScale }: Props) {
-  const height = Math.round(width * posterAspect(design.productId, design.orientation));
+  const height = Math.round(width * designAspect(design));
   const u = width / 100;
   // Each poster gets its own filter ids, since thumbnails may show different themes.
   const filterPrefix = `mf${useId().replace(/[^a-zA-Z0-9]/g, "")}`;

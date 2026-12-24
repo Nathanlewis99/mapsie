@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { DIGITAL_PRICE, FRAMES, GLAZES, MOUNTS, PAPERS, PRODUCTS, getProduct, money, type PrintOptions, type RegionId } from "@/lib/products";
+import { DIGITAL_PRICE, FRAMES, GLAZES, MOUNTS, PAPERS, PRODUCTS, getProduct, money, mountFit, type PrintOptions, type RegionId } from "@/lib/products";
 
 const Heading = ({ children }: { children: React.ReactNode }) => <div className="text-xs font-bold uppercase tracking-wider text-ink/50 mb-2">{children}</div>;
 const card = (on: boolean) => `rounded-2xl border-2 bg-white transition ${on ? "border-coral" : "border-ink/10 hover:border-ink/30"}`;
@@ -151,7 +151,7 @@ export default function PrintOptionsPicker({
                 </button>
               ))}
             </div>
-            {value.mount !== "none" && <p className="text-xs text-ink/50 mt-2">A card border inside the frame. Your map is printed a little smaller to sit in the window.</p>}
+            {value.mount !== "none" && <MountNote productId={value.productId} />}
           </div>
           {GLAZES.length > 1 && <div>
             <Heading>Glazing</Heading>
@@ -171,5 +171,18 @@ export default function PrintOptionsPicker({
       )}
       </>}
     </div>
+  );
+}
+
+/** The mount covers the edge of the paper: the poster is printed at the size of its window. */
+function MountNote({ productId }: { productId: string }) {
+  const f = mountFit(productId, "portrait");
+  const p = getProduct(productId);
+  const n = (x: number) => (Math.round(x * 2) / 2).toString();
+  return (
+    <p className="text-xs text-ink/60 mt-2">
+      A card border inside the frame. The frame stays {p.label}, so your poster is printed smaller to fit the mount&apos;s window
+      {f ? ` (${n(f.window.w)} × ${n(f.window.h)} cm)` : ""} and the map gets a little less room. Nothing is hidden: the preview shows exactly what&apos;s printed.
+    </p>
   );
 }

@@ -23,7 +23,7 @@ import WallPreview from "@/components/WallPreview";
 import FullScreenPreview from "@/components/editor/FullScreenPreview";
 import { newDesign, useEditor } from "@/lib/store";
 import { reverseGeocode } from "@/lib/geo";
-import { FRAMES, itemPrice, MOUNTS, money, posterAspect, PRODUCTS, REGIONS } from "@/lib/products";
+import { FRAMES, itemPrice, MOUNTS, money, designAspect, PRODUCTS, REGIONS } from "@/lib/products";
 import { FONTS, fontBold, fontCss } from "@/lib/fonts";
 import { ART_STYLES, stickerSrc, type ArtStyleId } from "@/lib/stickers";
 import { PALETTE_NAMES, STYLE_LABELS, getOriginal, stylesFor, type OriginalStyle } from "@/lib/originals";
@@ -540,7 +540,7 @@ export default function Editor() {
     if (locked) track("lock_framing");
   }, [locked]);
 
-  const aspect = posterAspect(design.productId, design.orientation);
+  const aspect = designAspect(design);
   const pad = box.w < 640 ? 24 : 56;
   const fitW = Math.min(box.w - pad, (box.h - pad) / aspect);
   const posterW = Math.floor(Math.max(180, fitW - frameWidth(design, fitW) * 2));

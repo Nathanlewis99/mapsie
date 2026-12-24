@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import FramedPoster from "./FramedPoster";
 import type { Design } from "@/lib/types";
-import { getProduct } from "@/lib/products";
+import { getProduct, isMounted, mountFit } from "@/lib/products";
 import { ROOMS, type Room } from "@/lib/rooms";
 import { frameWidth } from "./FramedPoster";
 
@@ -28,13 +28,16 @@ export default function WallPreview({ design }: { design: Design }) {
   const p = getProduct(design.productId);
   const posterCm = design.orientation === "portrait" ? p.widthCm : p.heightCm;
   const posterHCm = design.orientation === "portrait" ? p.heightCm : p.widthCm;
+  // A mounted poster is printed at the mount window's width, inside a frame of the product's size.
+  const mounted = isMounted(design) ? mountFit(design.productId, design.orientation) : null;
+  const printedCm = mounted ? mounted.window.w : posterCm;
   // Wall is at least 2.6 m wide, and tall enough for floor + sideboard + gap + poster + headroom.
   const ASPECT = 0.62;
   const wallHCm = Math.max(260 * ASPECT, 22 + 62 + 25 + posterHCm + 22);
   const wallWCm = wallHCm / ASPECT;
   const H = w * ASPECT;
   const pxPerCm = w / wallWCm;
-  const posterW = Math.round(posterCm * pxPerCm);
+  const posterW = Math.round(printedCm * pxPerCm);
   const floorH = 22 * pxPerCm;
   const boardW = 140 * pxPerCm;
   const boardH = 62 * pxPerCm;
@@ -54,7 +57,7 @@ export default function WallPreview({ design }: { design: Design }) {
     // True scale: the room photo shows `wallCm` of wall across its width.
     const H2 = (w * room.height) / room.width;
     const pxCm = w / room.wallCm;
-    let pw = posterCm * pxCm;
+    let pw = printedCm * pxCm;
     const fh = (pwx: number) => (pwx + frameWidth(design, pwx) * 2) * (posterHCm / posterCm);
     if (room.maxHeight && fh(pw) > room.maxHeight * H2) pw *= (room.maxHeight * H2) / fh(pw);
     pw = Math.round(pw);

@@ -1,6 +1,6 @@
 "use client";
 import Poster from "./Poster";
-import { FRAMES, MOUNTS, getProduct, posterAspect } from "@/lib/products";
+import { FRAMES, MOUNTS, designAspect } from "@/lib/products";
 import type { PaperId } from "@/lib/types";
 
 /** How strongly each paper's texture shows (a little less in the editor than on the wall). */
@@ -15,18 +15,8 @@ const INK: Record<PaperId, string> = {
 };
 import type { CSSProperties, ComponentProps } from "react";
 
-type D = { frame: string; mount?: string; productId: string; orientation: "portrait" | "landscape" };
-
-/** Poster width in real centimetres, so the frame and mount are drawn at true scale. */
-const posterCm = (d: D) => {
-  const p = getProduct(d.productId);
-  return d.orientation === "portrait" ? p.widthCm : p.heightCm;
-};
-/** Classic frames are about 2 cm wide; the mount border about 5 cm. */
-const mouldingWidth = (d: D, width: number) => (d.frame !== "none" ? Math.max(5, (width * 2.1) / posterCm(d)) : 0);
-const mountWidth = (d: D, width: number) => (d.frame !== "none" && d.mount && d.mount !== "none" ? (width * 5) / posterCm(d) : 0);
-/** Everything drawn outside the poster on each side: frame moulding plus any mount. */
-export const frameWidth = (d: D, width: number) => mouldingWidth(d, width) + mountWidth(d, width);
+import { mountLayout, mouldingWidth } from "@/lib/frameSize";
+export { frameWidth, posterWidthFor } from "@/lib/frameSize";
 
 const WOOD = new Set(["oak", "brown"]);
 
@@ -70,7 +60,7 @@ export default function FramedPoster(props: ComponentProps<typeof Poster> & { sh
   const frame = FRAMES.find((f) => f.id === design.frame);
   const framed = !!frame && frame.id !== "none";
   const fw = mouldingWidth(design, width);
-  const mw = mountWidth(design, width);
+  const ml = mountLayout(design, width);
   const mount = MOUNTS.find((m) => m.id === design.mount);
   const ref = design.view.refWidth;
   // The poster is always laid out at the design's own width (the same layout the print
@@ -78,10 +68,12 @@ export default function FramedPoster(props: ComponentProps<typeof Poster> & { sh
   // keep the same size and spacing on a phone, a laptop or a big monitor.
   const scaled = Math.abs(width - ref) > 1;
   const renderScale = (width / ref) * zoomScale;
-  const h = width * posterAspect(design.productId, design.orientation);
+  const h = width * designAspect(design);
   const unit = width / 100;
   // Framed prints are always on Matte art (Prodigi's A-size frames use it).
   const paper: PaperId = framed ? "ema" : (design.paper ?? "ema");
+  // printed ink is a little softer than a screen, and differs by paper
+  const inkFilter = realistic ? `${INK[paper]} brightness(0.98)` : INK[paper];
 
   const wallShadow = realistic
     ? // light from the left: a tight contact shadow plus a soft one falling down and right
@@ -96,8 +88,7 @@ export default function FramedPoster(props: ComponentProps<typeof Poster> & { sh
         height: h,
         overflow: "hidden",
         position: "relative",
-        // printed ink is a little softer than a screen, and differs by paper
-        filter: realistic ? `${INK[paper]} brightness(0.98)` : INK[paper],
+        filter: inkFilter,
       }}
     >
       {scaled ? (
@@ -134,8 +125,8 @@ export default function FramedPoster(props: ComponentProps<typeof Poster> & { sh
         <Side key={s} side={s} fw={fw} base={base} wood={WOOD.has(frame.id)} />
       ))}
       <div style={{ position: "relative" }}>
-        {mw > 0 ? (
-          <div style={{ padding: mw, background: mount?.color, position: "relative" }}>
+        {ml ? (
+          <div style={{ width: ml.outerW, height: ml.outerH, background: mount?.color, position: "relative", display: "grid", placeItems: "center" }}>
             {/* the bevelled cut edge of the mount around the window */}
             <div style={{ position: "relative", boxShadow: `0 0 0 ${Math.max(1, unit * 0.35)}px rgba(255,255,255,0.9), 0 0 0 ${Math.max(1.5, unit * 0.5)}px rgba(0,0,0,0.12)` }}>{art}</div>
           </div>
@@ -159,3 +150,4 @@ export default function FramedPoster(props: ComponentProps<typeof Poster> & { sh
     </div>
   );
 }
+

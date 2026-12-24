@@ -2,7 +2,7 @@ import { printToken } from "./printToken";
 import path from "path";
 import { promises as fs } from "fs";
 import type { Design } from "../types";
-import { posterAspect, printDpi, printPixels } from "../products";
+import { designAspect, isMounted, printTarget } from "../products";
 import { rendersDir } from "./db";
 import { internalUrl } from "./urls";
 
@@ -32,9 +32,10 @@ export async function renderDesign(design: Design, fileName: string, opts: Rende
   const stripPx = opts.stripPx ?? STRIP_PX;
   const { chromium } = await import("playwright");
   const sharp = (await import("sharp")).default;
-  const target = printPixels(design.productId, design.orientation);
+  // A mounted frame prints only the mount's window, at its exact size (see products.ts).
+  const target = printTarget(design);
   const cssW = design.view.refWidth;
-  const cssH = Math.round(cssW * posterAspect(design.productId, design.orientation));
+  const cssH = Math.round(cssW * designAspect(design));
   const scale = target.width / cssW;
   const stripCss = Math.max(1, Math.floor(stripPx / scale));
 
@@ -58,7 +59,8 @@ export async function renderDesign(design: Design, fileName: string, opts: Rende
     if (failed) throw new Error(`Map failed to render: ${failed}`);
 
     const width = Math.round(cssW * scale);
-    const height = Math.round(cssH * scale);
+    // A mount's window must be matched exactly (Prodigi fills it): rounding the layout can be a px or two out.
+    const height = isMounted(design) ? target.height : Math.round(cssH * scale);
     const strips: { input: Buffer; top: number; left: 0 }[] = [];
     for (let y = 0; y < cssH; y += stripCss) {
       // Slide the poster up under the viewport instead of scrolling the page.
@@ -78,13 +80,13 @@ export async function renderDesign(design: Design, fileName: string, opts: Rende
     const out = path.join(await rendersDir(), fileName);
     await sharp({ create: { width, height, channels: 4, background: "#ffffff" } })
       .composite(strips)
-      .withMetadata({ density: printDpi(design.productId) })
+      .withMetadata({ density: target.dpi })
       .png({ compressionLevel: 6 })
       .toFile(out);
 
-    const mapDpi = Math.round(Math.min(1, glMax / Math.max(width, height)) * printDpi(design.productId));
+    const mapDpi = Math.round(Math.min(1, glMax / Math.max(width, height)) * target.dpi);
     const stat = await fs.stat(out);
-    return { file: fileName, width, height, dpi: printDpi(design.productId), mapDpi, bytes: stat.size };
+    return { file: fileName, width, height, dpi: target.dpi, mapDpi, bytes: stat.size };
   } finally {
     await browser.close();
   }

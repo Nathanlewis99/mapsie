@@ -132,6 +132,53 @@ export const MOUNTS: { id: MountId; label: string; color: string; prodigi?: stri
 // Prodigi's price sheets list Snow white mounts for the A-size classic frames.
 const MOUNT_EXTRA = 0.2; // of the frame price
 
+// A mount sits INSIDE the frame: the frame stays the size of the product, and the
+// print only shows through the mount's window. These are the window sizes Prodigi
+// asks for (its "print area" for each GLOBAL-CFPM SKU, portrait, at 300 dpi), read
+// from its products API. Prodigi fills that window with the file, so a full-size
+// file lost its edges under the mount. A mounted poster is therefore laid out at
+// the window's own shape (the map gets a little less height) and printed at
+// exactly the window's size.
+const MOUNT_WINDOW_PX: Record<string, [number, number]> = {
+  A4: [1594, 2622],
+  A3: [2385, 3825],
+  A2: [3780, 5835],
+  A1: [5895, 8805],
+  "20X28": [4800, 7200],
+  "24X36": [6000, 9600],
+};
+const MOUNT_DPI = 300;
+
+type Shape = { productId: string; orientation: Orientation; frame?: string; mount?: string; format?: "print" | "digital" };
+
+export const isMounted = (o: { frame?: string; mount?: string; format?: "print" | "digital" }) =>
+  o.format !== "digital" && !!o.frame && o.frame !== "none" && !!o.mount && o.mount !== "none";
+
+/** The frame (= the product's size) and the mount's window, in cm and px, the right way round for `orientation`. */
+export function mountFit(productId: string, orientation: Orientation) {
+  const p = getProduct(productId);
+  const win = MOUNT_WINDOW_PX[p.sizeCode];
+  if (!win) return null;
+  const land = orientation === "landscape";
+  const [wPx, hPx] = land ? [win[1], win[0]] : win;
+  const cm = (px: number) => (px / MOUNT_DPI) * 2.54;
+  const poster = land ? { w: p.heightCm, h: p.widthCm } : { w: p.widthCm, h: p.heightCm };
+  return { poster, window: { w: cm(wPx), h: cm(hPx), wPx, hPx } };
+}
+
+/** height / width of what is actually printed: the poster, or a mount's window. */
+export function designAspect(d: Shape) {
+  const f = isMounted(d) ? mountFit(d.productId, d.orientation) : null;
+  return f ? f.window.hPx / f.window.wPx : posterAspect(d.productId, d.orientation);
+}
+
+/** Pixel size and dpi of the print file: the mount's window for a mounted frame. */
+export function printTarget(d: Shape) {
+  const f = isMounted(d) ? mountFit(d.productId, d.orientation) : null;
+  if (f) return { width: f.window.wPx, height: f.window.hPx, dpi: MOUNT_DPI };
+  return { ...printPixels(d.productId, d.orientation), dpi: printDpi(d.productId) };
+}
+
 export const GLAZES: { id: GlazeId; label: string; detail: string; extra: number; prodigi: string }[] = [
   { id: "perspex", label: "Perspex", detail: "Light, clear and shatterproof, so it's safe to post and to hang.", extra: 0, prodigi: "Acrylic / Perspex" }, // Prodigi's exact value (it rejects "Perspex")
 ];

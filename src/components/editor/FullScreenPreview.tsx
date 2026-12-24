@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import FramedPoster, { frameWidth } from "@/components/FramedPoster";
-import { posterAspect } from "@/lib/products";
+import { designAspect } from "@/lib/products";
 import type { Design } from "@/lib/types";
 
 /** The whole print, as big as the screen allows (not editable). × or Escape goes back to the editor. */
@@ -21,7 +21,7 @@ export default function FullScreenPreview({ design, onClose }: { design: Design;
       window.removeEventListener("keydown", key);
     };
   }, [onClose]);
-  const aspect = posterAspect(design.productId, design.orientation);
+  const aspect = designAspect(design);
   // Leave room for the × and a little margin; account for the frame drawn round the poster.
   const maxW = vp.w - 32;
   const maxH = vp.h - 96;

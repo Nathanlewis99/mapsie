@@ -1,5 +1,5 @@
 import type { Design, Stop } from "./types";
-import { PRODUCTS, getProduct, posterAspect } from "./products";
+import { PRODUCTS, designAspect, getProduct, isMounted, mountFit } from "./products";
 import { stopDateText, tripStart } from "./dates";
 
 // Where stops land on the poster, whether they collide, and how big the
@@ -58,7 +58,7 @@ const circleBox = (x: number, y: number, r: number): Box => ({ l: x - r, r: x + 
 /** Stops whose pins or labels collide with another stop's, as pairs of ids. */
 /** Whether a poster position is on the map (not off the edge). */
 function onMap(d: Design, p: { x: number; y: number }) {
-  const halfH = (posterAspect(d.productId, d.orientation) * 100) / 2;
+  const halfH = (designAspect(d) * 100) / 2;
   return Math.abs(p.x) < 52 && Math.abs(p.y) < halfH + 2;
 }
 
@@ -114,7 +114,7 @@ function hits(d: Design, i: number, pos: { x: number; y: number }[]) {
   const ra = markerRadius(d, a);
   let n = 0;
   if (la) {
-    const halfH = (posterAspect(d.productId, d.orientation) * 100) / 2;
+    const halfH = (designAspect(d) * 100) / 2;
     if (la.l < -49 || la.r > 49 || la.t < -halfH || la.b > halfH) n += 5;
   }
   d.stops.forEach((b, j) => {
@@ -225,7 +225,7 @@ function stackGroup(d: Design, stops: Stop[], pos: { x: number; y: number }[], i
   const colW = Math.max(...named.map((i) => stops[i].name.length * 2 * lk * 0.56 + 2 * lk));
   const right = cx < 0 || Math.max(...xs) + 4 + colW < 48; // whichever side has room
   const colX = right ? Math.max(...xs) + 4 : Math.min(...xs) - 4 - colW;
-  const halfH = (posterAspect(d.productId, d.orientation) * 100) / 2;
+  const halfH = (designAspect(d) * 100) / 2;
   const total = (named.length - 1) * rowH;
   const midY = Math.max(-halfH + 3 + total / 2, Math.min(halfH * 0.7 - total / 2, (Math.min(...ys) + Math.max(...ys)) / 2));
   const r = (n: number) => Math.round(n * 10) / 10;
@@ -250,7 +250,9 @@ const pctToPt = (pct: number, widthCm: number) => ((pct / 100) * widthCm * 72) /
 
 /** Smallest printed text on the poster (stop names, and numbers inside markers). */
 export function smallestText(d: Design, productId = d.productId) {
-  const wcm = posterWidthCm(productId, d.orientation);
+  // a mount's window is narrower than the poster, so text prints smaller
+  const win = isMounted(d) ? mountFit(productId, d.orientation) : null;
+  const wcm = win ? win.window.w : posterWidthCm(productId, d.orientation);
   let label = Infinity, labelStop = "";
   for (const s of d.stops) {
     if (!s.showLabel) continue;
@@ -321,7 +323,7 @@ function placeAt(d: Design, x: number, y: number): [number, number] {
 /** Half-height of the visible map area (the title band covers the rest), in % of poster width. */
 function mapHalfHeight(d: Design) {
   const frac = d.layout === "overlay" || d.layout === "none" ? 1 : d.orientation === "landscape" ? 0.78 : 0.84;
-  return (posterAspect(d.productId, d.orientation) * 100 * frac) / 2;
+  return (designAspect(d) * 100 * frac) / 2;
 }
 
 /** The space an item takes up on the poster, around its centre. */

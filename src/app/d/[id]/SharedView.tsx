@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import type { Design } from "@/lib/types";
 
 const FramedPoster = dynamic(() => import("@/components/FramedPoster"), { ssr: false });
+import { posterWidthFor } from "@/lib/frameSize";
 
 export default function SharedView({ design }: { design: Design }) {
   return (
@@ -14,7 +15,7 @@ export default function SharedView({ design }: { design: Design }) {
       </header>
       <main className="max-w-5xl mx-auto px-6 pb-16 grid md:grid-cols-[1fr_1fr] gap-10 items-center">
         <div className="grid place-items-center rounded-3xl bg-sand/70 p-6 sm:p-10">
-          <FramedPoster design={design} width={Math.min(360, design.view.refWidth)} />
+          <FramedPoster design={design} width={Math.min(design.view.refWidth, posterWidthFor(design, 360))} />
         </div>
         <div className="space-y-5">
           <div className="text-sm font-extrabold text-coral">✈️ SOMEONE SHARED THEIR TRIP</div>

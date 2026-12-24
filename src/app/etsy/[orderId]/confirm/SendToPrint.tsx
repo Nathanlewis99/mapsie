@@ -4,11 +4,12 @@ import { useState } from "react";
 import type { Design } from "@/lib/types";
 
 const FramedPoster = dynamic(() => import("@/components/FramedPoster"), { ssr: false });
+import { posterWidthFor } from "@/lib/frameSize";
 
 export function Preview({ design }: { design: Design }) {
   return (
     <div className="grid place-items-center rounded-3xl bg-[radial-gradient(circle_at_30%_20%,#fff_0%,#f1e8da_70%)] p-8">
-      <FramedPoster design={design} width={Math.min(460, design.view.refWidth)} />
+      <FramedPoster design={design} width={Math.min(design.view.refWidth, posterWidthFor(design, 460))} />
     </div>
   );
 }

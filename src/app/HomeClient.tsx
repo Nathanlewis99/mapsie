@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { SAMPLE } from "@/lib/sample";
 import SiteFooter from "@/components/SiteFooter";
 import ChristmasBanner from "@/components/ChristmasBanner";
+import RealPrints from "@/components/RealPrints";
 import { DIGITAL_PRICE, guessRegion, money, PRODUCTS, REGIONS, type RegionId } from "@/lib/products";
 
 const Poster = dynamic(() => import("@/components/Poster"), { ssr: false });
@@ -82,6 +83,8 @@ export default function HomeClient({ children }: { children?: React.ReactNode })
             </div>
           </div>
         </section>
+
+        <RealPrints />
 
         <section className="bg-white/60 border-y border-ink/5">
           <div className="max-w-6xl mx-auto px-6 py-16 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">

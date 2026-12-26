@@ -8,6 +8,7 @@ import { DIGITAL_PRICE, PRODUCTS, describeOptions, getProduct, getRegion, guessR
 import OpenInBrowser from "@/components/editor/OpenInBrowser";
 import PrintOptionsPicker from "@/components/PrintOptionsPicker";
 import ChristmasBanner from "@/components/ChristmasBanner";
+import { RealPhoto } from "@/components/RealPrints";
 import { sizeNote } from "@/lib/legibility";
 import { attribution, track, trackEach, trackLeave, visitId } from "@/lib/track";
 import { countdown, myOffer, type MyOffer } from "@/lib/offers";
@@ -33,7 +34,7 @@ export default function Checkout({ design: saved }: { design: Design }) {
   const [region, setRegion] = useState<RegionId>("GB");
   const [shipping, setShipping] = useState<ShippingId>("standard");
   // Phones open on the close-up (on the wall, an A4 print is a speck on a phone screen); computers on the wall.
-  const [view, setView] = useState<"print" | "wall">("wall");
+  const [view, setView] = useState<"print" | "wall" | "real">("wall");
   const [phone, setPhone] = useState(false);
   useEffect(() => {
     const p = window.innerWidth < 1024;
@@ -150,13 +151,18 @@ export default function Checkout({ design: saved }: { design: Design }) {
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pb-32 lg:pb-16 grid lg:grid-cols-[1.3fr_1fr] gap-6 lg:gap-10 items-start">
         <div className="space-y-3">
           <div className="flex gap-1 rounded-full bg-sand/70 p-1 w-fit">
-            {(["wall", "print"] as const).map((v) => (
-              <button key={v} onClick={() => setView(v)} className={`rounded-full px-4 py-1.5 text-sm font-extrabold ${view === v ? "bg-white shadow-sm" : "text-ink/50"}`}>
-                {v === "wall" ? "🛋️ On the wall" : "🖼️ Close up"}
+            {(digital ? (["wall", "print"] as const) : (["wall", "print", "real"] as const)).map((v) => (
+              <button key={v} onClick={() => setView(v)} className={`rounded-full px-3 sm:px-4 py-1.5 text-sm font-extrabold ${view === v ? "bg-white shadow-sm" : "text-ink/50"}`}>
+                {v === "wall" ? "🛋️ On the wall" : v === "print" ? "🖼️ Close up" : "📸 A real one"}
               </button>
             ))}
           </div>
-          {view === "wall" ? (
+          {view === "real" && !digital ? (
+            <figure className="rounded-3xl bg-sand/70 p-3 sm:p-4">
+              <RealPhoto i={0} eager className="w-full rounded-2xl" sizes="(min-width: 1024px) 55vw, 100vw" />
+              <figcaption className="px-2 pt-3 text-sm text-ink/60">A real Mapsie print as it arrived: A2, brown frame, white mount.</figcaption>
+            </figure>
+          ) : view === "wall" ? (
             <WallPreview key={`${opts.productId}-${opts.frame}-${opts.mount}`} design={design} />
           ) : (
             <div className="grid place-items-center rounded-3xl bg-sand/70 p-5 sm:p-8">

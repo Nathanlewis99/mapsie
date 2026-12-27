@@ -42,6 +42,9 @@ export default function Poster({ design, width, editable = false, print, selecte
   const t = design.text ?? DEFAULT_TEXT;
   const mapOnly = design.layout === "none";
   const route = t.showRoute && !mapOnly ? design.stops.map((s) => s.name).join("  ·  ") : "";
+  // The list of stops. Made bigger, it wraps onto more lines rather than losing stops off the end.
+  const routeFont = u * 1.5 * Math.min(2.5, Math.max(0.6, t.routeSize ?? 1));
+  const routeLines = routeFont > u * 1.55 ? 6 : 2;
   // The title area grows to fit a big title, a subtitle and the list of stops.
   const lines = (chars: number, fontPx: number, boxPx: number) => Math.max(1, Math.ceil((chars * fontPx * 0.55) / boxPx));
   const titleFont = u * (design.font === "bebas" ? 8 : 6.2) * t.titleSize;
@@ -52,7 +55,7 @@ export default function Poster({ design, width, editable = false, print, selecte
     u * 4 +
     lines(design.title.length, titleFont, width * 0.86) * titleFont * (titleLine + 0.03) +
     (design.subtitle ? u * 2.1 * t.subtitleSize * 1.3 + u : 0) +
-    (route ? Math.min(2, lines(route.length, u * 1.5, width * 0.78)) * u * 1.5 * 1.35 + u * 0.9 : 0);
+    (route ? Math.min(routeLines, lines(route.length, routeFont, width * 0.78)) * routeFont * 1.35 + u * 0.9 : 0);
   const bandH = design.layout === "overlay" || mapOnly ? 0 : Math.max(u * (landscape ? 11 : 17) * Math.min(2, Math.max(0.3, t.bandSize ?? 1)), needed);
   const pad = design.layout === "border" ? u * 4.5 * Math.min(3, Math.max(0.3, t.borderSize ?? 1)) : 0;
   const mapW = width - pad * 2;
@@ -122,7 +125,7 @@ export default function Poster({ design, width, editable = false, print, selecte
         <div
           style={{
             fontFamily: "var(--f-montserrat), sans-serif",
-            fontSize: u * 1.5,
+            fontSize: routeFont,
             lineHeight: 1.35,
             color: c.ink,
             opacity: 0.6,
@@ -130,7 +133,7 @@ export default function Poster({ design, width, editable = false, print, selecte
             width: "max-content",
             maxWidth: width * (cart === "oval" ? 0.58 : 0.8),
             display: "-webkit-box",
-            WebkitLineClamp: 2,
+            WebkitLineClamp: routeLines,
             WebkitBoxOrient: "vertical",
             overflow: "hidden",
           }}

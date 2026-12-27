@@ -187,6 +187,8 @@ export interface TextStyle {
   subtitleSpacing: number;
   subtitleItalic: boolean;
   showRoute: boolean; // the "A · B · C" line under the subtitle
+  /** Size of that list of stops (1 = standard). */
+  routeSize?: number;
   labelFont: FontId | "title"; // place names on the map; "title" follows the title font
   labelCase: TextCase;
   labelItalic: boolean;

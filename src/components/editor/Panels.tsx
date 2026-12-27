@@ -1543,6 +1543,7 @@ export function TextPanel() {
         <div className="mt-2">
           <Toggle on={tx.showRoute} onChange={(v) => setText({ showRoute: v })} label="Show the list of stops under the title" />
         </div>
+        <Slider disabled={!tx.showRoute} label="Stop list size" min={0.6} max={2.5} step={0.05} value={tx.routeSize ?? 1} onChange={(v) => setText({ routeSize: v }, "route-size")} />
         <p className="text-xs text-ink/50 mt-1">Tip: drag the title or subtitle on the poster to move them anywhere.</p>
         {(tx.titleOffset || tx.subtitleOffset) && (
           <button onClick={() => setText({ titleOffset: undefined, subtitleOffset: undefined })} className="mt-2 text-sm font-bold text-coral-dark">

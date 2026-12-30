@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import { listOrders } from "@/lib/server/db";
-import { etsyConfigured, etsyConnection, etsyDesignUrl, etsyListingUrl, etsyRedirectUri } from "@/lib/server/etsy";
+import { etsyCanEditListings, etsyConfigured, etsyConnection, etsyDesignUrl, etsyListingUrl, etsyRedirectUri } from "@/lib/server/etsy";
 import { ETSY_FINISHES, ETSY_VARIATIONS, etsyPrintLabel, etsyUsPrice, USD_PER_GBP } from "@/lib/etsyOptions";
 import { FRAMES, PRODUCTS, getProduct } from "@/lib/products";
 import { publicUrl } from "@/lib/server/urls";
@@ -118,6 +118,12 @@ export default async function EtsyAdmin({ searchParams }: { searchParams: Promis
             <p>Keys are set. Connect your shop so Mapsie can read new orders and add tracking to them.</p>
             <p className="text-ink/60">Callback URL to put in your Etsy app: <code>{etsyRedirectUri()}</code></p>
             <a href="/api/admin/etsy/connect" className={`${btn} inline-block bg-coral text-white`}>Connect Etsy shop</a>
+          </div>
+        )}
+        {etsyConfigured() && conn?.shopId && !etsyCanEditListings(conn) && (
+          <div className="rounded-2xl bg-coral/10 px-4 py-3 text-sm space-y-2">
+            <p><b>Reconnect to allow listing edits.</b> Mapsie can now update your listing descriptions and photos for you, but this connection was made before that was possible. Reconnecting keeps your orders syncing; Etsy will ask you to approve the extra permission.</p>
+            <a href="/api/admin/etsy/connect" className={`${btn} inline-block bg-coral text-white`}>Reconnect Etsy shop</a>
           </div>
         )}
       </section>

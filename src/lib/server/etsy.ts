@@ -17,7 +17,8 @@ import { alertAdmin, sendEtsyDesignEmail } from "./email";
 // Then connect the shop once from /admin/etsy.
 
 const API = "https://api.etsy.com/v3/application";
-const SCOPES = "shops_r transactions_r transactions_w listings_r";
+// listings_w: lets the admin update listing descriptions and photos from here.
+const SCOPES = "shops_r transactions_r transactions_w listings_r listings_w";
 export const etsyConfigured = () => !!(process.env.ETSY_API_KEY && process.env.ETSY_SHARED_SECRET);
 export const etsyRedirectUri = () => `${publicUrl()}/api/etsy/callback`;
 const apiKeyHeader = () => `${process.env.ETSY_API_KEY}:${process.env.ETSY_SHARED_SECRET}`;
@@ -30,9 +31,12 @@ interface EtsyAuth {
   shopId: string;
   shopName: string;
   connectedAt: string;
+  /** The permissions granted when the shop was connected (older connections: unknown). */
+  scopes?: string;
 }
 const AUTH_KEY = "etsy:auth";
 export const etsyConnection = async () => (await getKv<EtsyAuth>(AUTH_KEY))?.value ?? null;
+export const etsyCanEditListings = (a: EtsyAuth | null) => !!a?.scopes?.split(" ").includes("listings_w");
 export const disconnectEtsy = () => putKv(AUTH_KEY, null);
 
 // ---------------------------------------------------------------- connecting the shop (OAuth with PKCE)
@@ -68,7 +72,7 @@ export async function finishConnect(code: string, verifier: string) {
   const userId = t.access_token.split(".")[0];
   const auth: EtsyAuth = {
     access: t.access_token, refresh: t.refresh_token, expiresAt: Date.now() + (t.expires_in - 60) * 1000,
-    userId, shopId: "", shopName: "", connectedAt: new Date().toISOString(),
+    userId, shopId: "", shopName: "", connectedAt: new Date().toISOString(), scopes: SCOPES,
   };
   await putKv(AUTH_KEY, auth);
   const me = await etsy<{ user_id: number; shop_id?: number }>("GET", "/users/me");
